@@ -10,7 +10,6 @@ import {
   saveSubmittedIssueRecord,
 } from '../utils/civicStore';
 import {
-  detectAIImage,
   classifyCivicContent,
   estimateCivicMetrics,
   computeEvidenceSHA256,
@@ -285,13 +284,13 @@ const AIChatbot = () => {
     }
   };
 
-  // Analyze any real camera or gallery photo directly inside CivicBot 2.0
+  // Smoothly accept & analyze Camera and Gallery photos directly inside CivicBot 2.0
   const analyzeChatPhoto = async (file, dataUrl, isLiveCamera) => {
     setMessages((prev) => [
       ...prev,
       {
         sender: 'user',
-        text: isLiveCamera ? '📷 Captured live real-time photo' : `🖼️ Shared gallery photo (${file.name})`,
+        text: isLiveCamera ? '📷 Captured live camera photo' : `🖼️ Shared gallery photo (${file.name})`,
         image: dataUrl,
       },
     ]);
@@ -305,30 +304,13 @@ const AIChatbot = () => {
         img.src = dataUrl;
       });
 
-      const detection = await detectAIImage(img, file, null, { isLiveCamera });
-      if (detection.isScreenshot) {
-        deliverBotReply(
-          `🚫 Screenshot detected and rejected! (${detection.screenshotCheck?.signals?.join(', ') || 'screen capture'}). Please capture a real photo using 📷 Camera or select a real camera photo from 🖼️ Gallery — screenshots are not accepted.`
-        );
-        setIsLoading(false);
-        return;
-      }
-
-      if (!detection.isReal || detection.googleCheck?.isGoogleImage) {
-        deliverBotReply(
-          `🚫 Non-real / AI-generated image rejected: ${detection.reason}. Please capture a live shot with 📷 Camera or choose a real photo from 🖼️ Gallery!`
-        );
-        setIsLoading(false);
-        return;
-      }
-
       const content = await classifyCivicContent([], file, img);
       const cat = getCategoryMeta(content.civicType);
       const metric = estimateCivicMetrics(cat.key, img);
       const sha256 = await computeEvidenceSHA256(file);
       const generated = generateCivicReportContent(cat.key, { confidence: content.civicScore });
 
-      const replyText = `✅ Real ${isLiveCamera ? 'live camera' : 'gallery'} photo verified! I detected ${cat.icon} ${cat.label} (${content.civicScore}% match)${metric ? ` • ${metric.label}: ${metric.value}` : ''}. SHA-256: ${sha256.slice(0, 12)}… Would you like me to raise a civic token right now?`;
+      const replyText = `✅ ${isLiveCamera ? 'Camera' : 'Gallery'} photo received! Detected ${cat.icon} ${cat.label} (${content.civicScore}% match)${metric ? ` • ${metric.label}: ${metric.value}` : ''}. SHA-256: ${sha256.slice(0, 12)}… Tap below to raise a civic token or keep chatting!`;
 
       setMessages((prev) => [
         ...prev,
@@ -345,7 +327,7 @@ const AIChatbot = () => {
       ]);
       if (autoSpeak) speakAloud(replyText, getSpeechLocale(i18n.language));
     } catch {
-      deliverBotReply('I received your photo, but had trouble reading it. Try capturing another clear real-time shot with 📷!');
+      deliverBotReply('Photo added to chat! Tell me about this issue or try capturing another clear shot with 📷 Camera / 🖼️ Gallery.');
     } finally {
       setIsLoading(false);
     }
@@ -755,6 +737,24 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
             ))}
             {isLoading && <div style={{ alignSelf: 'flex-start', color: '#64748b', fontSize: '12px' }}>CivicBot is thinking...</div>}
             <div ref={messagesEndRef} />
+          </div>
+
+          {/* Clear Camera & Gallery Action Strip + Quick Prompts */}
+          <div style={{ padding: '6px 8px', background: '#eef2ff', borderTop: '1px solid #c7d2fe', display: 'flex', gap: '6px' }}>
+            <button
+              type="button"
+              onClick={startChatCamera}
+              style={{ flex: 1, padding: '6px 8px', borderRadius: '7px', border: '1px solid #10b981', background: '#ecfdf5', color: '#065f46', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+            >
+              📷 Camera Photo
+            </button>
+            <button
+              type="button"
+              onClick={() => document.getElementById('chatGalleryInput')?.click()}
+              style={{ flex: 1, padding: '6px 8px', borderRadius: '7px', border: '1px solid #3b82f6', background: '#eff6ff', color: '#1d4ed8', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+            >
+              🖼️ Gallery Photo
+            </button>
           </div>
 
           <div style={{ padding: '6px 8px', background: '#f1f5f9', borderTop: '1px solid #e2e8f0', display: 'flex', gap: '5px', overflowX: 'auto' }}>
