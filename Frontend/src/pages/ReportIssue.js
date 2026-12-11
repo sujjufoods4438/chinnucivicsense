@@ -1403,7 +1403,7 @@ function ReportIssue() {
                         ? '🔍 Verifying Real Camera Authenticity...'
                         : photoSource === 'live_camera'
                           ? `🟢 Verified Real-Time Capture • ${capturedAt ? new Date(capturedAt).toLocaleTimeString() : 'Live'}`
-                          : '🟢 Verified Real Camera Photo (EXIF Confirmed)'}
+                          : '🟢 Verified Real Gallery Photo'}
                     </div>
                   </div>
                   <div style={{ flex: 1, minWidth: '220px' }}>
@@ -1534,7 +1534,7 @@ function ReportIssue() {
                     <div style={{ marginBottom: 10 }}>{aiResult.reason}</div>
                   )}
                   <div style={{ fontSize: 12, color: '#7f1d1d', background: '#fee2e2', padding: '8px 10px', borderRadius: 6, fontWeight: 600 }}>
-                    ✅ Accepted photos: Live Camera Capture OR an original camera photo (JPEG with camera EXIF) from your Gallery.
+                    ✅ Accepted photos: Live Camera Capture OR a real photo from your Gallery.
                   </div>
                 </div>
               )}

@@ -308,7 +308,7 @@ const AIChatbot = () => {
       const detection = await detectAIImage(img, file, null, { isLiveCamera });
       if (!detection.isReal || detection.googleCheck?.isGoogleImage) {
         deliverBotReply(
-          `🚫 I couldn't verify this as a real camera photo: ${detection.reason}. Please capture a live shot with 📷 or choose an original camera photo (JPEG with EXIF) from 🖼️ Gallery!`
+          `🚫 I couldn't verify this as a real photo: ${detection.reason}. Please capture a live shot with 📷 or choose a real photo from 🖼️ Gallery!`
         );
         setIsLoading(false);
         return;

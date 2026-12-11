@@ -670,28 +670,23 @@ export async function detectAIImage(imgElement, file = null, predictions = null,
   const channelScore = computeChannelScore(data, width);
   const blockScore = computeBlockScore(data, width);
 
-  let exifScore = 10;
   let exifInfo = { hasExif: false, hasCameraHardware: false, cameraMake: '', cameraModel: '', tagsFound: [] };
   let aiByteSignals = [];
   let hasAiFilename = false;
   let hasAiDimensions = false;
-  let isNonCameraFormat = false;
 
   if (isLiveCamera) {
     // Live WebRTC camera stream verified directly from hardware sensor
-    exifScore = 96;
     exifInfo = { hasExif: true, hasCameraHardware: true, cameraMake: 'Live Camera', cameraModel: 'WebRTC', tagsFound: ['LiveStream'] };
   } else if (file) {
     const fileName = (file.name || '').toLowerCase();
     hasAiFilename = AI_FILENAME_PATTERNS.some((p) => p.test(fileName));
-    isNonCameraFormat = file.type === 'image/png' || file.type === 'image/webp';
 
     // 1. Scan raw bytes for C2PA / XMP / Google AI / OpenAI / Midjourney / SD signatures
     aiByteSignals = await scanFileForAISignatures(file);
 
-    // 2. Deep JPEG EXIF hardware verification (Make / Model / ExifIFD / GPS / DateTime)
+    // 2. Optional camera metadata inspection (advisory only — does not block real gallery photos)
     exifInfo = await inspectCameraExif(file);
-    exifScore = exifInfo.hasCameraHardware ? 96 : exifInfo.hasExif ? 30 : 10;
 
     // 3. Check for AI-generator canonical dimensions (e.g. 1024x1024, 1408x768, 1344x768, 1280x720)
     const w = imgElement?.naturalWidth || imgElement?.width || 0;
@@ -712,9 +707,10 @@ export async function detectAIImage(imgElement, file = null, predictions = null,
     contentCheck = await classifyCivicContent(predictions, file, imgElement);
   }
 
-  const weights = { exif: 0.42, noise: 0.2, edge: 0.16, channel: 0.12, block: 0.1 };
+  const weights = { exif: 0.15, noise: 0.3, edge: 0.25, channel: 0.15, block: 0.15 };
+  const effectiveExifScore = isLiveCamera ? 96 : exifInfo.hasCameraHardware ? 96 : 68;
   let finalScore =
-    exifScore * weights.exif +
+    effectiveExifScore * weights.exif +
     noiseScore * weights.noise +
     edgeScore * weights.edge +
     channelScore * weights.channel +
@@ -726,12 +722,9 @@ export async function detectAIImage(imgElement, file = null, predictions = null,
   if (googleCheck.isGoogleImage) {
     finalScore = Math.min(finalScore, 18);
   }
-  if (!isLiveCamera && !exifInfo.hasCameraHardware) {
-    finalScore = Math.min(finalScore, 34);
-  }
 
   const scores = {
-    exifScore,
+    exifScore: effectiveExifScore,
     noiseScore,
     edgeScore,
     channelScore,
@@ -740,10 +733,10 @@ export async function detectAIImage(imgElement, file = null, predictions = null,
     finalScore: Math.round(finalScore),
   };
 
-  // STRICT AUTHENTICITY RULES:
-  // - Live camera captures: pass unless pixels look ultra-synthetic
-  // - Gallery uploads: MUST have ZERO AI byte/filename signatures, MUST NOT be stock/Google,
-  //   AND MUST have genuine camera hardware EXIF metadata (Make/Model/ExifIFD) proving it is a real camera photo!
+  // STRICT ANTI-AI & ANTI-STOCK RULES (without blocking real gallery photos that lack EXIF):
+  // Rejects embedded AI metadata (C2PA/Google AI/OpenAI/Midjourney/SD/Firefly), AI filenames,
+  // stock/downloaded web filenames, AI canonical generator dimensions (without camera hardware),
+  // and synthetic smooth pixel profiles.
   const looksSynthetic = (noiseScore <= 25 && edgeScore <= 58) || (noiseScore <= 45 && edgeScore <= 35 && blockScore <= 65);
 
   const rejectionReasons = [];
@@ -756,12 +749,6 @@ export async function detectAIImage(imgElement, file = null, predictions = null,
   if (googleCheck.isGoogleImage) {
     rejectionReasons.push(googleCheck.reason);
   }
-  if (!isLiveCamera && isNonCameraFormat) {
-    rejectionReasons.push(`${file?.type?.replace('image/', '').toUpperCase()} format without camera EXIF (AI generators & web downloads use PNG/WebP; real phone cameras save JPEG with EXIF)`);
-  }
-  if (!isLiveCamera && !exifInfo.hasCameraHardware) {
-    rejectionReasons.push('Missing real camera hardware EXIF metadata (Make/Model/Sensor data) — typical of AI-generated or downloaded web images');
-  }
   if (!isLiveCamera && hasAiDimensions && !exifInfo.hasCameraHardware) {
     rejectionReasons.push(`Image dimensions (${imgElement?.naturalWidth}x${imgElement?.naturalHeight}) match standard AI/web generator output`);
   }
@@ -771,14 +758,14 @@ export async function detectAIImage(imgElement, file = null, predictions = null,
 
   const isReal = isLiveCamera
     ? !looksSynthetic && finalScore >= 50
-    : rejectionReasons.length === 0 && finalScore >= 65;
+    : rejectionReasons.length === 0 && finalScore >= 52;
 
   const cameraLabel = [exifInfo.cameraMake, exifInfo.cameraModel].filter(Boolean).join(' ').trim();
   const reason = !isReal
     ? rejectionReasons.join(' • ')
     : isLiveCamera
       ? 'Verified real-time camera capture — authentic live photo'
-      : `Verified real gallery camera photo${cameraLabel ? ` (${cameraLabel})` : ' (Camera EXIF confirmed)'}`;
+      : `Verified real gallery photo${cameraLabel ? ` (${cameraLabel})` : ''}`;
 
   return {
     isReal,
