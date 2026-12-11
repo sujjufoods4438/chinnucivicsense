@@ -23,7 +23,11 @@ import {
   downloadIssueReceiptPDF,
   speakAloud,
   toggleWatchedStreet,
+  buildComplaintTimeline,
+  getIssueRatings,
+  rateIssueResolution,
 } from '../utils/civic20Store';
+import CivicSense2Hub from './CivicSense2Hub';
 
 // Fix for default marker icons in Leaflet
 delete L.Icon.Default.prototype._getIconUrl;
@@ -56,7 +60,8 @@ function CitizenDashboard() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeTab, setActiveTab] = useState(initialTab); // 'mine' or 'community'
+  const [activeTab, setActiveTab] = useState(initialTab); // 'mine' | 'community' | 'cs2_all50' | 'cs2_iot' | 'cs2_field' | 'cs2_security'
+  const [ratings, setRatings] = useState(getIssueRatings);
   const [expanded, setExpanded] = useState(null);
   const [notification, setNotification] = useState('');
   const [ringtone, setRingtone] = useState(localStorage.getItem('ringtone') || 'triangle');
@@ -287,8 +292,8 @@ function CitizenDashboard() {
         <div className="cd-brand">
           <span className="cd-brand-icon">🏛️</span>
           <div>
-            <div className="cd-brand-name">CivicSense</div>
-            <div className="cd-brand-sub">Citizen Portal</div>
+            <div className="cd-brand-name">CivicSense AI 2.0</div>
+            <div className="cd-brand-sub">Smart Citizen Portal</div>
           </div>
         </div>
 
@@ -305,6 +310,30 @@ function CitizenDashboard() {
           >
             <span>🌍</span> Community Feed
           </button>
+          <button
+            className={`cd-nav-item ${activeTab === 'cs2_all50' ? 'active' : ''}`}
+            onClick={() => setActiveTab('cs2_all50')}
+          >
+            <span>⚡</span> All 50 Features (2.0)
+          </button>
+          <button
+            className={`cd-nav-item ${activeTab === 'cs2_iot' ? 'active' : ''}`}
+            onClick={() => setActiveTab('cs2_iot')}
+          >
+            <span>🏙️</span> Digital Twin & IoT
+          </button>
+          <button
+            className={`cd-nav-item ${activeTab === 'cs2_field' ? 'active' : ''}`}
+            onClick={() => setActiveTab('cs2_field')}
+          >
+            <span>👷</span> Field Ops & AI Tools
+          </button>
+          <button
+            className={`cd-nav-item ${activeTab === 'cs2_security' ? 'active' : ''}`}
+            onClick={() => setActiveTab('cs2_security')}
+          >
+            <span>🛡️</span> Security & Privacy
+          </button>
           <button className="cd-nav-item" onClick={() => navigate('/report-issue')}>
             <span>➕</span> {t('dashboard.reportIssue')}
           </button>
@@ -313,9 +342,6 @@ function CitizenDashboard() {
           </button>
           <button className="cd-nav-item" onClick={() => navigate('/analytics')}>
             <span>📊</span> Power BI Analytics
-          </button>
-          <button className="cd-nav-item" onClick={() => navigate('/civicsense-2')} style={{ background: 'linear-gradient(135deg, rgba(245,158,11,0.22), rgba(56,189,248,0.22))', border: '1px solid rgba(56,189,248,0.4)' }}>
-            <span>🚀</span> CivicSense 2.0 Hub
           </button>
           <button className="cd-nav-item" onClick={() => navigate('/track')}>
             <span>🔍</span> Guest Tracker
@@ -416,6 +442,23 @@ function CitizenDashboard() {
             </button>
           </div>
         )}
+
+        {/* Native Embedded CivicSense 2.0 Workspace Tabs inside Main Website */}
+        {activeTab.startsWith('cs2_') ? (
+          <CivicSense2Hub
+            embedded
+            initialTab={
+              activeTab === 'cs2_iot'
+                ? 'iot'
+                : activeTab === 'cs2_field'
+                  ? 'field'
+                  : activeTab === 'cs2_security'
+                    ? 'security'
+                    : 'all50'
+            }
+          />
+        ) : (
+        <>
 
         {/* Priority Map Section */}
         <div
@@ -531,6 +574,20 @@ function CitizenDashboard() {
               }}
             >
               🌍 Community Feed
+            </button>
+            <button
+              onClick={() => setActiveTab('cs2_all50')}
+              style={{
+                padding: '10px 20px',
+                borderRadius: '8px',
+                border: 'none',
+                background: 'linear-gradient(135deg, #f59e0b, #ef4444)',
+                color: '#fff',
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              ⚡ All 50 CivicSense 2.0 Features
             </button>
           </div>
           <input
@@ -871,6 +928,45 @@ function CitizenDashboard() {
                           </div>
                         )}
 
+                        {/* CivicSense 2.0 Inline Timeline & 5-Star Resolution Rating */}
+                        <div style={{ marginTop: '14px', padding: '12px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                          <div style={{ fontWeight: 700, fontSize: '12.5px', color: '#0f172a', marginBottom: '8px' }}>
+                            ⏱️ Complaint Action Timeline (CivicSense 2.0)
+                          </div>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '8px', marginBottom: '10px' }}>
+                            {buildComplaintTimeline(issue).map((st, idx) => (
+                              <div key={idx} style={{ padding: '8px', borderRadius: '6px', background: st.done ? '#f0fdf4' : '#fffbeb', border: `1px solid ${st.done ? '#86efac' : '#fde68a'}`, fontSize: '11.5px' }}>
+                                <div style={{ fontWeight: 700, color: st.done ? '#166534' : '#92400e' }}>{st.done ? '✅' : '⏳'} {st.step}</div>
+                                <div style={{ color: '#64748b', marginTop: '2px' }}>{st.time}</div>
+                              </div>
+                            ))}
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', fontSize: '12px' }}>
+                            <strong style={{ color: '#334155' }}>⭐ Rate Resolution Quality:</strong>
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <button
+                                key={star}
+                                type="button"
+                                onClick={() => {
+                                  setRatings(rateIssueResolution(issue.tokenId, star));
+                                  setNotification(`⭐ Rated ${issue.tokenId}: ${star}/5 stars!`);
+                                }}
+                                style={{
+                                  padding: '2px 7px',
+                                  borderRadius: '5px',
+                                  border: '1px solid #cbd5e1',
+                                  background: (ratings[issue.tokenId]?.stars || 0) >= star ? '#f59e0b' : '#fff',
+                                  color: (ratings[issue.tokenId]?.stars || 0) >= star ? '#fff' : '#475569',
+                                  cursor: 'pointer',
+                                  fontWeight: 700,
+                                }}
+                              >
+                                ★
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
                           <button
                             type="button"
@@ -934,6 +1030,8 @@ function CitizenDashboard() {
               );
             })}
           </div>
+        )}
+        </>
         )}
       </main>
     </div>

@@ -1,7 +1,12 @@
 [build]
   base = "Frontend"
-  command = "npm run build"
+  command = "npm install --legacy-peer-deps && npm run build"
   publish = "build"
+
+[build.environment]
+  CI = "false"
+  GENERATE_SOURCEMAP = "false"
+  NPM_FLAGS = "--legacy-peer-deps"
 
 [[redirects]]
   from = "/*"

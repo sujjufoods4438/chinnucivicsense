@@ -73,7 +73,7 @@ function Login() {
   return (
     <div className="auth-container">
       <div className="auth-box">
-        <h2>Citizen Login</h2>
+        <h2>CivicSense AI 2.0 — Citizen Login</h2>
         <form onSubmit={handleLogin}>
           <div className="form-group">
             <label>Email:</label>

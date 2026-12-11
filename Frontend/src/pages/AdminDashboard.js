@@ -12,6 +12,7 @@ import { HeatmapLayer } from 'react-leaflet-heatmap-layer-v3';
 import 'leaflet/dist/leaflet.css';
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend, ArcElement, LineElement, PointElement } from 'chart.js';
 import { Bar, Pie, Line } from 'react-chartjs-2';
+import CivicSense2Hub from './CivicSense2Hub';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend, ArcElement, LineElement, PointElement);
 
@@ -46,6 +47,7 @@ function AdminDashboard() {
   const [model, setModel] = useState(null);
   const [validatingImage, setValidatingImage] = useState(false);
   const [aiError, setAiError] = useState('');
+  const [adminView, setAdminView] = useState('issues'); // 'issues' | 'cs2'
   const navigate = useNavigate();
 
   const adminToken = localStorage.getItem('adminToken');
@@ -297,21 +299,34 @@ function AdminDashboard() {
   return (
     <div className="admin-dashboard">
       <header className="dashboard-header">
-        <h1>Admin Dashboard - CivicSense AI</h1>
-        <div className="header-actions" style={{ alignItems: 'center' }}>
-          <div className="notification-bell" onClick={() => setUnreadCount(0)} style={{ position: 'relative', cursor: 'pointer', marginRight: '15px' }}>
+        <h1>Admin Dashboard — CivicSense AI 2.0</h1>
+        <div className="header-actions" style={{ alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+          <div className="notification-bell" onClick={() => setUnreadCount(0)} style={{ position: 'relative', cursor: 'pointer', marginRight: '10px' }}>
             🔔
             {unreadCount > 0 && <span style={{ position: 'absolute', top: -5, right: -10, background: 'red', color: 'white', borderRadius: '50%', padding: '2px 6px', fontSize: '12px' }}>{unreadCount}</span>}
           </div>
-          <button onClick={() => navigate('/analytics')} style={{ marginRight: '10px', padding: '8px 16px', background: '#a855f7', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 600 }}>
-            📊 Analytics
+          <button
+            onClick={() => setAdminView(adminView === 'cs2' ? 'issues' : 'cs2')}
+            style={{ padding: '8px 14px', background: adminView === 'cs2' ? '#10b981' : 'linear-gradient(135deg, #f59e0b, #ef4444)', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 700 }}
+          >
+            {adminView === 'cs2' ? '📋 Back to Issues' : '🚀 CivicSense 2.0 (50 Features)'}
           </button>
-          <button onClick={() => navigate('/admin-live-detection')} style={{ marginRight: '10px', padding: '8px 16px', background: '#3498db', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 600 }}>
+          <button onClick={() => navigate('/analytics')} style={{ padding: '8px 14px', background: '#a855f7', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}>
+            📊 Power BI Analytics
+          </button>
+          <button onClick={() => navigate('/admin-live-detection')} style={{ padding: '8px 14px', background: '#3498db', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}>
             🎥 Live Detection
           </button>
           <button className="logout-btn" onClick={handleLogout}>Logout</button>
         </div>
       </header>
+
+      {adminView === 'cs2' ? (
+        <div style={{ padding: '16px 20px' }}>
+          <CivicSense2Hub embedded initialTab="field" />
+        </div>
+      ) : (
+      <>
 
       {error && <div className="error-message">{error}</div>}
       {success && <div style={{ margin: 20, padding: 12, background: '#d4edda', color: '#155724', borderRadius: 6 }}>{success}</div>}
@@ -714,6 +729,8 @@ function AdminDashboard() {
             </div>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );

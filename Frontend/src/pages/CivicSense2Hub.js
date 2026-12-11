@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { QRCodeCanvas } from 'qrcode.react';
 import {
@@ -63,10 +63,14 @@ const QR_ASSETS = [
   { code: 'PIPE-312', type: 'water_leak', label: 'Municipal Water Main #312', street: 'Patamata Main St', area: 'Patamata', city: 'Vijayawada' },
 ];
 
-function CivicSense2Hub() {
+function CivicSense2Hub({ embedded = false, initialTab = 'all50' }) {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('all50');
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [toast, setToast] = useState('');
+
+  useEffect(() => {
+    if (initialTab) setActiveTab(initialTab);
+  }, [initialTab]);
 
   const currentUser = (() => {
     try {
@@ -456,11 +460,19 @@ function CivicSense2Hub() {
   const activeChecklist = activeFieldIssue ? getRepairChecklistForCategory(activeFieldIssue.issueType) : [];
 
   return (
-    <div className="cs2-root">
+    <div
+      className="cs2-root"
+      style={
+        embedded
+          ? { minHeight: 'auto', borderRadius: '16px', padding: '18px', marginTop: '8px' }
+          : undefined
+      }
+    >
       {toast && <div className="cs2-toast">{toast}</div>}
 
       <div className="cs2-shell">
         {/* Hero Header */}
+        {!embedded && (
         <header className="cs2-hero">
           <div>
             <div className="cs2-badge">🚀 Sujju Software Solutions • 50+ Live Capabilities</div>
@@ -477,6 +489,7 @@ function CivicSense2Hub() {
             <button className="cs2-btn" onClick={() => navigate('/track')}>🔍 Guest Tracker</button>
           </div>
         </header>
+        )}
 
         {/* Module Tabs */}
         <nav className="cs2-tabs" role="tablist" aria-label="CivicSense 2.0 Modules">
