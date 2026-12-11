@@ -304,14 +304,13 @@ const AI_FILENAME_PATTERNS = [
   /grok/i, /meta[-_ ]?ai/i, /canva/i, /prompt/i,
 ];
 
+// Strictly AI diffusion-model canonical sizes only (excludes normal smartphone camera/HD sizes like 720x1280, 1280x720, 800x600, 640x480)
 const AI_CANONICAL_DIMENSIONS = [
   [1024, 1024], [512, 512], [768, 768], [2048, 2048],
   [1024, 1792], [1792, 1024], [1536, 1024], [1024, 1536],
   [1408, 768], [768, 1408], [1344, 768], [768, 1344],
   [1376, 768], [768, 1376], [1152, 896], [896, 1152],
   [1200, 896], [896, 1200], [1024, 576], [576, 1024],
-  [1280, 720], [720, 1280], [1024, 768], [768, 1024],
-  [800, 600], [640, 480], [1200, 630], [1200, 800],
 ];
 
 export function detectGoogleImage(file, imgElement) {
@@ -365,7 +364,7 @@ const SCREENSHOT_FILENAME_PATTERNS = [
 
 const MONITOR_SCREEN_RESOLUTIONS = [
   [1920, 1080], [1366, 768], [1536, 864], [1440, 900], [1600, 900],
-  [2560, 1440], [2560, 1600], [1280, 720], [1280, 800], [1920, 1200],
+  [2560, 1440], [2560, 1600], [1280, 800], [1920, 1200],
   [3840, 2160], [2880, 1800], [3024, 1964], [1360, 768],
 ];
 
@@ -805,13 +804,11 @@ export async function detectAIImage(imgElement, file = null, predictions = null,
     // 2. Optional camera metadata inspection (advisory only — does not block real gallery photos)
     exifInfo = await inspectCameraExif(file);
 
-    // 3. Check for AI-generator canonical dimensions (e.g. 1024x1024, 1408x768, 1344x768, 1280x720)
+    // 3. Check for AI-generator canonical diffusion sizes (e.g. 1024x1024, 1408x768, 1344x768, 1536x1024)
     const w = imgElement?.naturalWidth || imgElement?.width || 0;
     const h = imgElement?.naturalHeight || imgElement?.height || 0;
     if (w > 0 && h > 0) {
-      hasAiDimensions =
-        AI_CANONICAL_DIMENSIONS.some(([aw, ah]) => w === aw && h === ah) ||
-        (!exifInfo.hasCameraHardware && w % 64 === 0 && h % 64 === 0 && w <= 2048 && h <= 2048);
+      hasAiDimensions = AI_CANONICAL_DIMENSIONS.some(([aw, ah]) => w === aw && h === ah);
     }
   }
 
