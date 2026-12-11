@@ -355,6 +355,123 @@ export function detectGoogleImage(file, imgElement) {
   };
 }
 
+// ─── 4B. SCREENSHOT DETECTOR (DISTINGUISHES SCREENSHOTS FROM REAL CAMERA PHOTOS) ─
+const SCREENSHOT_FILENAME_PATTERNS = [
+  /screenshot/i, /screen[\s_-]*shot/i, /screencap/i, /screen[\s_-]*cap/i,
+  /^snip/i, /snipping/i, /^capture/i, /^screen[\s_-]*\d/i,
+  /^clean[\s_-]*shot/i, /^lightshot/i, /^greenshot/i, /^gyazo/i,
+  /^untitled/i, /^image(\s*\(\d+\))?\.png$/i,
+];
+
+const MONITOR_SCREEN_RESOLUTIONS = [
+  [1920, 1080], [1366, 768], [1536, 864], [1440, 900], [1600, 900],
+  [2560, 1440], [2560, 1600], [1280, 720], [1280, 800], [1920, 1200],
+  [3840, 2160], [2880, 1800], [3024, 1964], [1360, 768],
+];
+
+export function detectScreenshot(imgElement, file = null, exifInfo = null) {
+  const signals = [];
+  let score = 0;
+
+  if (exifInfo?.hasCameraHardware) {
+    // Genuine camera EXIF (Make/Model) confirms this is a camera photo, not a screenshot
+    return { isScreenshot: false, confidence: 0, signals: [], reason: 'Camera hardware photo verified' };
+  }
+
+  const fileName = (file?.name || '').toLowerCase();
+  const isPng = file?.type === 'image/png';
+
+  // 1. Filename pattern check
+  if (fileName && SCREENSHOT_FILENAME_PATTERNS.some((p) => p.test(fileName))) {
+    score += 75;
+    signals.push('Screenshot filename detected');
+  }
+
+  // 2. Display / Phone Screen Dimensions & Tall Screen Aspect Ratio (e.g. 20:9, 19.5:9)
+  const w = imgElement?.naturalWidth || imgElement?.width || 0;
+  const h = imgElement?.naturalHeight || imgElement?.height || 0;
+  if (w > 0 && h > 0) {
+    const ratio = Math.max(w, h) / Math.min(w, h);
+    if (ratio >= 1.92) {
+      score += 55;
+      signals.push(`Mobile phone screen aspect ratio (${w}×${h})`);
+    }
+    if (MONITOR_SCREEN_RESOLUTIONS.some(([sw, sh]) => (w === sw && h === sh) || (w === sh && h === sw))) {
+      score += 45;
+      signals.push(`Exact monitor/screen resolution (${w}×${h})`);
+    }
+  }
+
+  // 3. Pixel-level Flat UI & Status-Bar Uniformity Analysis
+  // Real camera photos have natural photon sensor noise; screenshots have large runs of exact-equal RGB pixels & flat UI bars
+  try {
+    const size = 128;
+    const data = getPixelData(imgElement, size);
+    let exactEqualPairs = 0;
+    let totalPairs = 0;
+    let topStripFlat = 0;
+    let topStripTotal = 0;
+    let bottomStripFlat = 0;
+    let bottomStripTotal = 0;
+
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size - 1; x++) {
+        const i1 = (y * size + x) * 4;
+        const i2 = (y * size + x + 1) * 4;
+        const isExactFlat =
+          data[i1] === data[i2] &&
+          data[i1 + 1] === data[i2 + 1] &&
+          data[i1 + 2] === data[i2 + 2];
+
+        totalPairs++;
+        if (isExactFlat) exactEqualPairs++;
+
+        if (y < 8) {
+          topStripTotal++;
+          if (isExactFlat) topStripFlat++;
+        } else if (y >= size - 8) {
+          bottomStripTotal++;
+          if (isExactFlat) bottomStripFlat++;
+        }
+      }
+    }
+
+    const flatRatio = exactEqualPairs / (totalPairs || 1);
+    const topFlatRatio = topStripFlat / (topStripTotal || 1);
+    const bottomFlatRatio = bottomStripFlat / (bottomStripTotal || 1);
+
+    if (flatRatio >= 0.24) {
+      score += 55;
+      signals.push(`Flat digital UI regions detected (${Math.round(flatRatio * 100)}% identical pixels)`);
+    } else if (flatRatio >= 0.14 && isPng) {
+      score += 40;
+      signals.push(`PNG digital screen capture flatness (${Math.round(flatRatio * 100)}%)`);
+    }
+
+    if (topFlatRatio >= 0.55 || bottomFlatRatio >= 0.55) {
+      score += 35;
+      signals.push('Uniform screen status bar / taskbar border detected');
+    }
+
+    if (isPng && score >= 25) {
+      score += 20;
+      signals.push('PNG screen capture format without camera metadata');
+    }
+  } catch {
+    // ignore canvas errors
+  }
+
+  const isScreenshot = score >= 50;
+  return {
+    isScreenshot,
+    confidence: Math.min(score, 100),
+    signals,
+    reason: isScreenshot
+      ? `Screenshot detected (${signals.join('; ')})`
+      : 'Natural camera photo texture verified (not a screenshot)',
+  };
+}
+
 // ─── 5. VISUAL COLOR/TEXTURE CIVIC HEURISTIC (FALLBACK + CORROBORATION) ────────
 function analyzeVisualCivicProfile(data, width = 128) {
   let darkGray = 0;
@@ -702,6 +819,10 @@ export async function detectAIImage(imgElement, file = null, predictions = null,
     ? { isGoogleImage: false, confidence: 0, signals: [], reason: 'Captured directly from live camera hardware' }
     : detectGoogleImage(file, imgElement);
 
+  const screenshotCheck = isLiveCamera
+    ? { isScreenshot: false, confidence: 0, signals: [], reason: 'Captured live from camera' }
+    : detectScreenshot(imgElement, file, exifInfo);
+
   let contentCheck = null;
   if (predictions && predictions.length > 0) {
     contentCheck = await classifyCivicContent(predictions, file, imgElement);
@@ -719,7 +840,7 @@ export async function detectAIImage(imgElement, file = null, predictions = null,
   if (aiByteSignals.length > 0 || hasAiFilename) {
     finalScore = Math.min(finalScore, 12);
   }
-  if (googleCheck.isGoogleImage) {
+  if (googleCheck.isGoogleImage || screenshotCheck.isScreenshot) {
     finalScore = Math.min(finalScore, 18);
   }
 
@@ -730,16 +851,17 @@ export async function detectAIImage(imgElement, file = null, predictions = null,
     channelScore,
     blockScore,
     googleScore: 100 - googleCheck.confidence,
+    screenshotScore: 100 - screenshotCheck.confidence,
     finalScore: Math.round(finalScore),
   };
 
-  // STRICT ANTI-AI & ANTI-STOCK RULES (without blocking real gallery photos that lack EXIF):
-  // Rejects embedded AI metadata (C2PA/Google AI/OpenAI/Midjourney/SD/Firefly), AI filenames,
-  // stock/downloaded web filenames, AI canonical generator dimensions (without camera hardware),
-  // and synthetic smooth pixel profiles.
+  // STRICT ANTI-SCREENSHOT, ANTI-AI & ANTI-STOCK RULES:
   const looksSynthetic = (noiseScore <= 25 && edgeScore <= 58) || (noiseScore <= 45 && edgeScore <= 35 && blockScore <= 65);
 
   const rejectionReasons = [];
+  if (screenshotCheck.isScreenshot) {
+    rejectionReasons.push(screenshotCheck.reason);
+  }
   if (aiByteSignals.length > 0) {
     rejectionReasons.push(`Embedded AI metadata detected (${aiByteSignals.join(', ')})`);
   }
@@ -769,6 +891,7 @@ export async function detectAIImage(imgElement, file = null, predictions = null,
 
   return {
     isReal,
+    isScreenshot: screenshotCheck.isScreenshot,
     confidence: Math.round(finalScore),
     scores,
     reason,
@@ -776,6 +899,7 @@ export async function detectAIImage(imgElement, file = null, predictions = null,
     exifInfo,
     aiByteSignals,
     googleCheck,
+    screenshotCheck,
     contentCheck,
   };
 }

@@ -306,9 +306,17 @@ const AIChatbot = () => {
       });
 
       const detection = await detectAIImage(img, file, null, { isLiveCamera });
+      if (detection.isScreenshot) {
+        deliverBotReply(
+          `🚫 Screenshot detected and rejected! (${detection.screenshotCheck?.signals?.join(', ') || 'screen capture'}). Please capture a real photo using 📷 Camera or select a real camera photo from 🖼️ Gallery — screenshots are not accepted.`
+        );
+        setIsLoading(false);
+        return;
+      }
+
       if (!detection.isReal || detection.googleCheck?.isGoogleImage) {
         deliverBotReply(
-          `🚫 I couldn't verify this as a real photo: ${detection.reason}. Please capture a live shot with 📷 or choose a real photo from 🖼️ Gallery!`
+          `🚫 Non-real / AI-generated image rejected: ${detection.reason}. Please capture a live shot with 📷 Camera or choose a real photo from 🖼️ Gallery!`
         );
         setIsLoading(false);
         return;
