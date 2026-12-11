@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import { SUPPORTED_LANGUAGES } from '../i18n/cs2Translations';
 import {
   mergeWithLocalIssues,
   getCityBenchmarkIssues,
@@ -85,6 +87,7 @@ function buildSmartLocalReply(query) {
 }
 
 const AIChatbot = () => {
+  const { t, i18n } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const [showKeyConfig, setShowKeyConfig] = useState(false);
   const [savedKey, setSavedKey] = useState(
@@ -93,10 +96,18 @@ const AIChatbot = () => {
   const [keyDraft, setKeyDraft] = useState('');
   const [messages, setMessages] = useState([
     {
-      text: "Hi! I'm CivicBot 2.0 🤖 — ask me about reporting issues, tracking tokens, IoT alerts, Leaderboard points, or all 50 CivicSense 2.0 features!",
+      text: t('cs2.bot.greeting'),
       sender: 'bot',
     },
   ]);
+
+  useEffect(() => {
+    setMessages((prev) =>
+      prev.length === 1 && prev[0].sender === 'bot'
+        ? [{ text: t('cs2.bot.greeting'), sender: 'bot' }]
+        : prev
+    );
+  }, [i18n.language, t]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef(null);
@@ -141,8 +152,11 @@ const AIChatbot = () => {
     try {
       if (hasValidGeminiKey) {
         const genAI = new GoogleGenerativeAI(savedKey.trim());
-        const prompt = `You are CivicBot 2.0, an enthusiastic and helpful AI assistant for CivicSense AI 2.0 (by Sujju Software Solutions).
-CivicSense AI 2.0 lets citizens report civic issues (garbage, potholes, water leaks, streetlights, open drains) using real-time camera or verified EXIF gallery photos, raises unique Token IDs, syncs with Community Feed & Leaderboard (+25 pts), includes Power BI Analytics (Bar, Line, Box plots), and 50 smart-city features (Digital Twin, IoT Smart Bins, Drain Sensors, SHA-256 Evidence Hashing, Offline Reporting).
+        const activeLangName =
+          SUPPORTED_LANGUAGES.find((l) => l.code === i18n.language)?.name || 'English';
+        const prompt = `You are CivicBot 2.0, an enthusiastic and helpful multilingual AI assistant for CivicSense AI 2.0 (by Sujju Software Solutions).
+CivicSense AI 2.0 supports 7 languages (English, Telugu, Hindi, Tamil, Kannada, Marathi, Spanish) and lets citizens report civic issues (garbage, potholes, water leaks, streetlights, open drains) using real-time camera or verified EXIF gallery photos, raises unique Token IDs, syncs with Community Feed & Leaderboard (+25 pts), includes Power BI Analytics (Bar, Line, Box plots), and 50 smart-city features (Digital Twin, IoT Smart Bins, Drain Sensors, SHA-256 Evidence Hashing, Offline Reporting).
+The user's active UI language is ${activeLangName}. Always respond in ${activeLangName} unless the user explicitly writes in another language.
 The user says: "${userMsg}".
 Respond concisely, accurately, and helpfully in plain text (no markdown).`;
 
@@ -332,7 +346,7 @@ Respond concisely, accurately, and helpfully in plain text (no markdown).`;
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-              placeholder="Ask CivicBot 2.0 anything..."
+              placeholder={t('cs2.bot.placeholder')}
               style={{ flex: 1, padding: '8px 10px', border: '1px solid #cbd5e1', borderRadius: '6px', outline: 'none', fontSize: '13px' }}
             />
             <button
@@ -341,7 +355,7 @@ Respond concisely, accurately, and helpfully in plain text (no markdown).`;
               disabled={isLoading}
               style={{ background: '#2563eb', color: '#fff', border: 'none', borderRadius: '6px', padding: '0 14px', cursor: 'pointer', fontWeight: 700 }}
             >
-              Send
+              {t('cs2.bot.send')}
             </button>
           </div>
         </div>

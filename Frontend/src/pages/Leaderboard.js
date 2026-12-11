@@ -2,12 +2,15 @@ import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { API_URL } from '../config';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import LanguageSelector from '../components/LanguageSelector';
 import {
   getMergedLeaderboard,
   registerCitizenOnLeaderboard,
 } from '../utils/civicStore';
 
 const Leaderboard = () => {
+  const { t } = useTranslation();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [citizenIdInput, setCitizenIdInput] = useState('');
@@ -95,24 +98,25 @@ const Leaderboard = () => {
           >
             ← Back to Dashboard
           </button>
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <LanguageSelector dark />
             <button
               onClick={() => navigate('/report-issue')}
               style={{ padding: '9px 16px', background: '#10b981', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 700 }}
             >
-              🎫 Raise New Issue Token
+              🎫 {t('cs2.nav.report')}
             </button>
             <button
               onClick={() => navigate('/citizen-dashboard?tab=community')}
               style={{ padding: '9px 16px', background: '#0ea5e9', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 700 }}
             >
-              🌍 Community Feed
+              🌍 {t('cs2.nav.community')}
             </button>
             <button
               onClick={() => navigate('/analytics')}
               style={{ padding: '9px 16px', background: '#8b5cf6', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 700 }}
             >
-              📊 Power BI Analytics
+              📊 {t('cs2.nav.analytics')}
             </button>
           </div>
         </div>
@@ -120,10 +124,10 @@ const Leaderboard = () => {
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: '26px' }}>
           <h1 style={{ fontSize: '32px', fontWeight: 800, margin: '0 0 8px 0', background: 'linear-gradient(90deg, #fbbf24, #38bdf8, #34d399)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-            🏆 Civic Champions Leaderboard
+            {t('cs2.leaderboard.title')}
           </h1>
           <p style={{ color: '#94a3b8', margin: 0 }}>
-            Every raised issue token automatically syncs to the Community Feed and adds +25 points to your Citizen ID!
+            {t('cs2.leaderboard.subtitle')}
           </p>
         </div>
 
@@ -187,7 +191,7 @@ const Leaderboard = () => {
           }}
         >
           <div style={{ fontWeight: 700, fontSize: '14px', marginBottom: '10px', color: '#e2e8f0' }}>
-            🆔 Enter / Sync Your Citizen ID on the Leaderboard
+            {t('cs2.leaderboard.registerTitle')}
           </div>
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             <input
@@ -209,7 +213,7 @@ const Leaderboard = () => {
               type="submit"
               style={{ padding: '10px 18px', borderRadius: '8px', border: 'none', background: '#f59e0b', color: '#0f172a', fontWeight: 800, cursor: 'pointer' }}
             >
-              ➕ Add / Find My ID
+              {t('cs2.leaderboard.registerBtn')}
             </button>
           </div>
           {statusMsg && (

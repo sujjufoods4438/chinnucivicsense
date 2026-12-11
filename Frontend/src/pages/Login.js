@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { API_BASE_URL, API_URL } from '../config';
 import { getLoginLockout, recordLoginAttempt } from '../utils/civic20Store';
+import LanguageSelector from '../components/LanguageSelector';
 import '../styles/Auth.css';
 
 function Login() {
+  const { t } = useTranslation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -73,7 +76,10 @@ function Login() {
   return (
     <div className="auth-container">
       <div className="auth-box">
-        <h2>CivicSense AI 2.0 — Citizen Login</h2>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '10px' }}>
+          <LanguageSelector />
+        </div>
+        <h2>{t('cs2.login.heading')}</h2>
         <form onSubmit={handleLogin}>
           <div className="form-group">
             <label>Email:</label>
@@ -105,9 +111,9 @@ function Login() {
           Are you an admin? <Link to="/admin-login">Admin Login</Link>
         </p>
         <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
-          <Link to="/track" style={{ color: '#2563eb', fontWeight: 700 }}>🔍 Guest Token Tracker (No Login Needed)</Link>
-          <Link to="/transparency" style={{ color: '#059669', fontWeight: 700 }}>🏛️ Public Ward Transparency Scorecard</Link>
-          <Link to="/civicsense-2" style={{ color: '#7c3aed', fontWeight: 700 }}>🚀 Explore CivicSense AI 2.0 Hub</Link>
+          <Link to="/track" style={{ color: '#2563eb', fontWeight: 700 }}>{t('cs2.login.guestTrackLink')}</Link>
+          <Link to="/transparency" style={{ color: '#059669', fontWeight: 700 }}>{t('cs2.login.transparencyLink')}</Link>
+          <Link to="/civicsense-2" style={{ color: '#7c3aed', fontWeight: 700 }}>{t('cs2.login.hubLink')}</Link>
         </div>
       </div>
     </div>

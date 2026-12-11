@@ -12,6 +12,7 @@
 
 import jsPDF from 'jspdf';
 import { getCategoryMeta, saveSubmittedIssueRecord } from './civicStore';
+import { getSpeechLocale } from '../i18n/cs2Translations';
 
 const KEYS = {
   OFFLINE_QUEUE: 'cs20_offline_reports',
@@ -261,31 +262,43 @@ export function summarizeComplaint(text = '', issueType = 'other') {
 
 export function translateComplaintText(text = '', targetLang = 'hi', issueType = 'garbage') {
   const cat = getCategoryMeta(issueType);
-  if (targetLang === 'hi') {
-    const labelsHi = {
-      garbage: 'कचरा और स्वच्छता समस्या',
-      pothole: 'सड़क पर गड्ढा (खतरनाक स्थिति)',
-      water_leak: 'पानी की पाइपलाइन में रिसाव',
-      streetlight: 'स्ट्रीटलाइट खराब होना',
-      open_drain: 'खुली और ओवरफ्लो नाली',
-      damaged_road: 'क्षतिग्रस्त सड़क',
-      road_crack: 'सड़क में दरार',
-    };
-    return `[हिंदी अनुवाद] श्रेणी: ${labelsHi[cat.key] || cat.label}। विवरण: "${text}" — नगर निगम विभाग (${cat.department}) से त्वरित कार्यवाही का अनुरोध किया गया है।`;
-  }
-  if (targetLang === 'te') {
-    const labelsTe = {
-      garbage: 'చెత్త మరియు పారిశుద్ధ్య సమస్య',
-      pothole: 'రోడ్డుపై గుంత (ప్రమాదకరం)',
-      water_leak: 'నీటి పైప్‌లైన్ లీకేజీ',
-      streetlight: 'వీధి దీపం పనిచేయడం లేదు',
-      open_drain: 'తెరిచిన డ్రైనేజీ సమస్య',
-      damaged_road: 'దెబ్బతిన్న రోడ్డు',
-      road_crack: 'రోడ్డు పగుళ్లు',
-    };
-    return `[తెలుగు అనువాదం] వర్గం: ${labelsTe[cat.key] || cat.label}. వివరణ: "${text}" — మున్సిపల్ విభాగం (${cat.department}) తక్షణ చర్య తీసుకోవాలని అభ్యర్థించబడింది.`;
-  }
-  return text;
+  const templates = {
+    hi: {
+      prefix: '[हिंदी अनुवाद]',
+      labels: { garbage: 'कचरा और स्वच्छता समस्या', pothole: 'सड़क पर गड्ढा', water_leak: 'पानी पाइपलाइन रिसाव', streetlight: 'स्ट्रीटलाइट खराबी', open_drain: 'खुली और ओवरफ्लो नाली', damaged_road: 'क्षतिग्रस्त सड़क', road_crack: 'सड़क में दरार' },
+      suffix: 'नगर निगम विभाग से त्वरित कार्यवाही का अनुरोध किया गया है।',
+    },
+    te: {
+      prefix: '[తెలుగు అనువాదం]',
+      labels: { garbage: 'చెత్త మరియు పారిశుద్ధ్య సమస్య', pothole: 'రోడ్డుపై గుంత', water_leak: 'నీటి పైప్‌లైన్ లీకేజీ', streetlight: 'వీధి దీపం సమస్య', open_drain: 'తెరిచిన డ్రైనేజీ సమస్య', damaged_road: 'దెబ్బతిన్న రోడ్డు', road_crack: 'రోడ్డు పగుళ్లు' },
+      suffix: 'మున్సిపల్ విభాగం తక్షణ చర్య తీసుకోవాలని అభ్యర్థించబడింది.',
+    },
+    ta: {
+      prefix: '[தமிழ் மொழிபெயர்ப்பு]',
+      labels: { garbage: 'குப்பை மற்றும் சுகாதார பிரச்சினை', pothole: 'சாலை குழி', water_leak: 'நீர் குழாய் கசிவு', streetlight: 'தெருவிளக்கு பழுது', open_drain: 'திறந்த வடிகால்', damaged_road: 'சேதமடைந்த சாலை', road_crack: 'சாலை விரிசல்' },
+      suffix: 'நகராட்சி துறை உடனடி நடவடிக்கை எடுக்க கோரப்படுகிறது.',
+    },
+    kn: {
+      prefix: '[ಕನ್ನಡ ಅನುವಾದ]',
+      labels: { garbage: 'ಕಸ ಮತ್ತು ನೈರ್ಮಲ್ಯ ಸಮಸ್ಯೆ', pothole: 'ರಸ್ತೆ ಗುಂಡಿ', water_leak: 'ನೀರಿನ ಪೈಪ್ ಸೋರಿಕೆ', streetlight: 'ಬೀದಿ ದೀಪ ದೋಷ', open_drain: 'ತೆರೆದ ಚರಂಡಿ', damaged_road: 'ಹಾನಿಗೊಳಗಾದ ರಸ್ತೆ', road_crack: 'ರಸ್ತೆ ಬಿರುಕು' },
+      suffix: 'ಪುರಸಭೆ ಇಲಾಖೆಯಿಂದ ತಕ್ಷಣದ ಕ್ರಮಕ್ಕೆ ವಿನಂತಿಸಲಾಗಿದೆ.',
+    },
+    mr: {
+      prefix: '[मराठी भाषांतर]',
+      labels: { garbage: 'कचरा आणि स्वच्छता समस्या', pothole: 'रस्त्यावरील खड्डा', water_leak: 'पाणी पाइपलाइन गळती', streetlight: 'पथदिवा बिघाड', open_drain: 'उघडी गटार', damaged_road: 'खराब रस्ता', road_crack: 'रस्त्याला तडा' },
+      suffix: 'महापालिका विभागाकडून तात्काळ कारवाईची विनंती आहे.',
+    },
+    es: {
+      prefix: '[Traducción al Español]',
+      labels: { garbage: 'Acumulación de Basura', pothole: 'Bache Peligroso', water_leak: 'Fuga de Agua', streetlight: 'Fallo de Alumbrado Público', open_drain: 'Drenaje Abierto', damaged_road: 'Vía Dañada', road_crack: 'Grieta en la Vía' },
+      suffix: 'Se solicita acción inmediata del departamento municipal.',
+    },
+  };
+
+  const pack = templates[targetLang];
+  if (!pack) return text;
+  const label = pack.labels[cat.key] || cat.label;
+  return `${pack.prefix} ${label}: "${text}" — ${pack.suffix} (${cat.department})`;
 }
 
 export function getAiFeedbackStats() {
@@ -414,12 +427,13 @@ export function applyAccessibilityPrefs(prefs = getAccessibilityPrefs()) {
   document.documentElement.classList.toggle('a11y-high-contrast', Boolean(prefs.highContrast));
 }
 
-export function speakAloud(text, lang = 'en-IN') {
+export function speakAloud(text, lang = null) {
   try {
     if (!('speechSynthesis' in window)) return false;
     window.speechSynthesis.cancel();
+    const preferred = lang || getSpeechLocale(localStorage.getItem('preferredLanguage') || 'en');
     const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = lang;
+    utter.lang = preferred;
     utter.rate = 0.98;
     window.speechSynthesis.speak(utter);
     return true;

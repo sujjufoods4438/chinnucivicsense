@@ -292,8 +292,8 @@ function CitizenDashboard() {
         <div className="cd-brand">
           <span className="cd-brand-icon">🏛️</span>
           <div>
-            <div className="cd-brand-name">CivicSense AI 2.0</div>
-            <div className="cd-brand-sub">Smart Citizen Portal</div>
+            <div className="cd-brand-name">{t('cs2.brand')}</div>
+            <div className="cd-brand-sub">{t('cs2.portalSub')}</div>
           </div>
         </div>
 
@@ -302,52 +302,52 @@ function CitizenDashboard() {
             className={`cd-nav-item ${activeTab === 'mine' ? 'active' : ''}`}
             onClick={() => setActiveTab('mine')}
           >
-            <span>📋</span> {t('dashboard.citizenTitle')}
+            <span>📋</span> {t('cs2.nav.dashboard')}
           </button>
           <button
             className={`cd-nav-item ${activeTab === 'community' ? 'active' : ''}`}
             onClick={() => setActiveTab('community')}
           >
-            <span>🌍</span> Community Feed
+            <span>🌍</span> {t('cs2.nav.community')}
           </button>
           <button
             className={`cd-nav-item ${activeTab === 'cs2_all50' ? 'active' : ''}`}
             onClick={() => setActiveTab('cs2_all50')}
           >
-            <span>⚡</span> All 50 Features (2.0)
+            <span>⚡</span> {t('cs2.nav.all50')}
           </button>
           <button
             className={`cd-nav-item ${activeTab === 'cs2_iot' ? 'active' : ''}`}
             onClick={() => setActiveTab('cs2_iot')}
           >
-            <span>🏙️</span> Digital Twin & IoT
+            <span>🏙️</span> {t('cs2.nav.iot')}
           </button>
           <button
             className={`cd-nav-item ${activeTab === 'cs2_field' ? 'active' : ''}`}
             onClick={() => setActiveTab('cs2_field')}
           >
-            <span>👷</span> Field Ops & AI Tools
+            <span>👷</span> {t('cs2.nav.field')}
           </button>
           <button
             className={`cd-nav-item ${activeTab === 'cs2_security' ? 'active' : ''}`}
             onClick={() => setActiveTab('cs2_security')}
           >
-            <span>🛡️</span> Security & Privacy
+            <span>🛡️</span> {t('cs2.nav.security')}
           </button>
           <button className="cd-nav-item" onClick={() => navigate('/report-issue')}>
-            <span>➕</span> {t('dashboard.reportIssue')}
+            <span>➕</span> {t('cs2.nav.report')}
           </button>
           <button className="cd-nav-item" onClick={() => navigate('/leaderboard')}>
-            <span>🏆</span> Leaderboard
+            <span>🏆</span> {t('cs2.nav.leaderboard')}
           </button>
           <button className="cd-nav-item" onClick={() => navigate('/analytics')}>
-            <span>📊</span> Power BI Analytics
+            <span>📊</span> {t('cs2.nav.analytics')}
           </button>
           <button className="cd-nav-item" onClick={() => navigate('/track')}>
-            <span>🔍</span> Guest Tracker
+            <span>🔍</span> {t('cs2.nav.tracker')}
           </button>
           <button className="cd-nav-item" onClick={() => navigate('/transparency')}>
-            <span>🏛️</span> Transparency
+            <span>🏛️</span> {t('cs2.nav.transparency')}
           </button>
         </nav>
 
@@ -526,7 +526,7 @@ function CitizenDashboard() {
                               🎫 {issue.tokenId}
                             </div>
                             <strong>
-                              {cat.icon} {cat.label}: {issue.title}
+                              {cat.icon} {t(`cs2.categories.${cat.key}`, cat.label)}: {issue.title}
                             </strong>
                             <br />
                             <span>Status: {issue.status}</span> • <span>Priority: {issue.priority}</span>
@@ -711,7 +711,7 @@ function CitizenDashboard() {
                             color: '#0f172a',
                             border: `1px solid ${cat.color}`,
                           }}>
-                            {cat.icon} {cat.label}
+                            {cat.icon} {t(`cs2.categories.${cat.key}`, cat.label)}
                           </span>
                         </div>
                         <div className="cd-card-title">{issue.title}</div>
@@ -777,7 +777,7 @@ function CitizenDashboard() {
                           <div className="cd-detail-item">
                             <span className="cd-detail-label">Exact Issue Category</span>
                             <span className="cd-detail-value" style={{ fontWeight: 800 }}>
-                              {cat.icon} {cat.label}
+                              {cat.icon} {t(`cs2.categories.${cat.key}`, cat.label)}
                             </span>
                           </div>
                           <div className="cd-detail-item">

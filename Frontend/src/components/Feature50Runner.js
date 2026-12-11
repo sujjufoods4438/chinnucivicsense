@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   getCategoryMeta,
   mergeWithLocalIssues,
@@ -77,6 +78,7 @@ const GROUPS = [
 ];
 
 function Feature50Runner({ onSwitchTab, onToast }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [groupFilter, setGroupFilter] = useState('all');
   const [search, setSearch] = useState('');
@@ -537,16 +539,16 @@ function Feature50Runner({ onSwitchTab, onToast }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14 }}>
           <div>
             <h2 style={{ margin: 0, fontSize: 19, fontWeight: 900, color: '#f8fafc' }}>
-              ⚡ CivicSense AI 2.0 — All 50 Live Features Matrix & Diagnostic Runner
+              ⚡ {t('cs2.runner.title')}
             </h2>
             <p style={{ margin: '4px 0 0', fontSize: 13, color: '#cbd5e1' }}>
-              Click <strong>Run All 50 Features Now</strong> to execute live checks across Citizen (1–10), Field Teams (11–20), AI & Analytics (21–30), Cybersecurity (31–40), and Community & IoT (41–50).
+              {t('cs2.runner.subtitle')}
             </p>
           </div>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             <div style={{ textAlign: 'right' }}>
               <div style={{ fontSize: 22, fontWeight: 900, color: '#34d399' }}>{passedCount} / 50</div>
-              <div style={{ fontSize: 10.5, color: '#94a3b8', textTransform: 'uppercase' }}>Verified Live</div>
+              <div style={{ fontSize: 10.5, color: '#94a3b8', textTransform: 'uppercase' }}>{t('cs2.runner.verifiedLive')}</div>
             </div>
             <button
               type="button"
@@ -555,7 +557,7 @@ function Feature50Runner({ onSwitchTab, onToast }) {
               onClick={runAll50}
               style={{ padding: '11px 20px', fontSize: 13.5 }}
             >
-              {runningAll ? `⏳ Running Feature #${runningId}...` : '▶️ Run All 50 Features Now'}
+              {runningAll ? `${t('cs2.runner.runningPrefix')}${runningId}...` : t('cs2.runner.runAllBtn')}
             </button>
           </div>
         </div>
@@ -581,7 +583,7 @@ function Feature50Runner({ onSwitchTab, onToast }) {
               className={`cs2-btn ${groupFilter === g.id ? 'cs2-btn-primary' : ''}`}
               onClick={() => setGroupFilter(g.id)}
             >
-              {g.label}
+              {t(`cs2.runner.groups.${g.id}`, g.label)}
             </button>
           ))}
         </div>
@@ -590,7 +592,7 @@ function Feature50Runner({ onSwitchTab, onToast }) {
           style={{ maxWidth: 260 }}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="🔍 Search feature #1–50..."
+          placeholder={t('cs2.runner.searchPlaceholder')}
         />
       </div>
 
@@ -619,7 +621,7 @@ function Feature50Runner({ onSwitchTab, onToast }) {
                     <span className="cs2-pill cs2-pill-cyan" style={{ fontFamily: 'monospace' }}>
                       #{String(feat.id).padStart(2, '0')}
                     </span>
-                    <strong style={{ fontSize: 14.5, color: '#f8fafc' }}>{feat.name}</strong>
+                    <strong style={{ fontSize: 14.5, color: '#f8fafc' }}>{t(`cs2.features.${feat.id}`, feat.name)}</strong>
                   </div>
                   <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>{feat.desc}</div>
                 </div>
@@ -655,7 +657,7 @@ function Feature50Runner({ onSwitchTab, onToast }) {
                   style={{ padding: '6px 12px', fontSize: 12 }}
                   onClick={() => runSingle(feat, true)}
                 >
-                  ▶ Run Feature #{feat.id}
+                  {t('cs2.runner.runSingle')} #{feat.id}
                 </button>
                 <button
                   type="button"
@@ -663,7 +665,7 @@ function Feature50Runner({ onSwitchTab, onToast }) {
                   style={{ padding: '6px 12px', fontSize: 12 }}
                   onClick={() => (feat.route ? navigate(feat.route) : onSwitchTab && onSwitchTab(feat.tab))}
                 >
-                  Open Interactive UI →
+                  {t('cs2.runner.openUI')}
                 </button>
               </div>
             </div>

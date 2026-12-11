@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { SUPPORTED_LANGUAGES, getSpeechLocale } from '../i18n/cs2Translations';
 import {
   getAccessibilityPrefs,
   saveAccessibilityPrefs,
@@ -8,6 +10,7 @@ import {
 } from '../utils/civic20Store';
 
 function AccessibilityBar() {
+  const { i18n, t } = useTranslation();
   const [prefs, setPrefs] = useState(getAccessibilityPrefs);
   const [open, setOpen] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -30,13 +33,18 @@ function AccessibilityBar() {
       setSpeaking(false);
       return;
     }
-    const heading = document.querySelector('h1, h2')?.innerText || 'CivicSense AI 2.0 Portal';
-    const summary = `You are on ${heading}. Use CivicSense 2.0 to report real-time civic issues, track raised tokens, view Power BI analytics, and monitor smart city IoT sensors.`;
-    const ok = speakAloud(summary);
+    const heading = document.querySelector('h1, h2')?.innerText || t('cs2.brand');
+    const summary = `${heading}. ${t('cs2.heroSub')}`;
+    const ok = speakAloud(summary, getSpeechLocale(i18n.language));
     setSpeaking(ok);
     if (ok) {
       setTimeout(() => setSpeaking(false), 9000);
     }
+  };
+
+  const handleLangChange = (code) => {
+    i18n.changeLanguage(code);
+    localStorage.setItem('preferredLanguage', code);
   };
 
   return (
@@ -70,8 +78,29 @@ function AccessibilityBar() {
           }}
         >
           <div style={{ fontSize: '11px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
-            ♿ Accessibility & 2.0 Quick Dock
+            🌐 Language & ♿ Accessibility Dock
           </div>
+          <select
+            aria-label="Global Language Selector"
+            value={i18n.language || 'en'}
+            onChange={(e) => handleLangChange(e.target.value)}
+            style={{
+              padding: '7px 10px',
+              borderRadius: '8px',
+              border: '1px solid rgba(56,189,248,0.5)',
+              background: '#1e293b',
+              color: '#f8fafc',
+              fontWeight: 700,
+              fontSize: '12.5px',
+              cursor: 'pointer',
+            }}
+          >
+            {SUPPORTED_LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code}>
+                🌐 {l.native} ({l.name})
+              </option>
+            ))}
+          </select>
           <button
             type="button"
             onClick={() => togglePref('largeText')}
@@ -180,12 +209,12 @@ function AccessibilityBar() {
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          title="Accessibility & CivicSense 2.0 Quick Menu"
+          title="Language, Accessibility & CivicSense 2.0 Quick Menu"
           style={{
             padding: '10px 14px',
             borderRadius: '999px',
@@ -198,7 +227,7 @@ function AccessibilityBar() {
             boxShadow: '0 6px 20px rgba(15,23,42,0.45)',
           }}
         >
-          ♿ 2.0 Dock {open ? '▼' : '▲'}
+          🌐 {(SUPPORTED_LANGUAGES.find((l) => l.code === i18n.language)?.native) || 'English'} • ♿ {open ? '▼' : '▲'}
         </button>
         {location.pathname !== '/civicsense-2' && (
           <button

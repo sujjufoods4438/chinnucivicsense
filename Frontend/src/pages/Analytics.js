@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import LanguageSelector from '../components/LanguageSelector';
 import {
   Chart as ChartJS,
   ArcElement,
@@ -83,6 +85,7 @@ function getResolutionHours(issue) {
 }
 
 const Analytics = () => {
+  const { t } = useTranslation();
   const [rawIssues, setRawIssues] = useState([]);
   const [loading, setLoading] = useState(true);
   const [darkTheme, setDarkTheme] = useState(true);
@@ -473,10 +476,10 @@ const Analytics = () => {
         <div className="pbi-brand">
           <div className="pbi-logo">BI</div>
           <div>
-            <h1 className="pbi-title">CivicSense Power BI — Executive Data Analytics</h1>
+            <h1 className="pbi-title">{t('cs2.analytics.title')}</h1>
             <div className="pbi-subtitle">
               <span className="pbi-live-pill">
-                <span className="pbi-live-dot" /> Live Telemetry
+                <span className="pbi-live-dot" /> {t('cs2.analytics.liveTelemetry')}
               </span>
               <span>Showing <strong>{filteredIssues.length}</strong> of <strong>{allDataset.length}</strong> civic tokens</span>
               <span>• Updated {new Date().toLocaleTimeString()}</span>
@@ -485,14 +488,15 @@ const Analytics = () => {
         </div>
 
         <div className="pbi-actions">
+          <LanguageSelector dark={darkTheme} />
           <button
             className="pbi-btn"
             onClick={() => navigate(adminToken ? '/admin-dashboard' : '/citizen-dashboard')}
           >
-            ← Dashboard
+            ← {t('cs2.nav.dashboard')}
           </button>
           <button className="pbi-btn" onClick={() => navigate('/leaderboard')}>
-            🏆 Leaderboard
+            🏆 {t('cs2.nav.leaderboard')}
           </button>
           <button className="pbi-btn" onClick={() => setIncludeBenchmark((v) => !v)}>
             {includeBenchmark ? '📦 City + My Data' : '👤 My Live Data Only'}
@@ -501,10 +505,10 @@ const Analytics = () => {
             {darkTheme ? '☀️ Light BI' : '🌙 Dark BI'}
           </button>
           <button className="pbi-btn pbi-btn-primary" onClick={exportCSV}>
-            📥 Export CSV
+            {t('cs2.analytics.exportCsv')}
           </button>
           <button className="pbi-btn pbi-btn-gold" onClick={exportPDF}>
-            📄 Export PDF
+            {t('cs2.analytics.exportPdf')}
           </button>
         </div>
       </header>
@@ -593,7 +597,7 @@ const Analytics = () => {
         <div className="pbi-kpi-card">
           <div className="pbi-kpi-accent" style={{ background: 'linear-gradient(90deg, #38bdf8, #6366f1)' }} />
           <div className="pbi-kpi-top">
-            <span className="pbi-kpi-title">Total Raised Tokens</span>
+            <span className="pbi-kpi-title">{t('cs2.analytics.kpiTotal')}</span>
             <span className="pbi-kpi-icon">🎫</span>
           </div>
           <div className="pbi-kpi-value">{kpis.total}</div>
@@ -609,7 +613,7 @@ const Analytics = () => {
         <div className="pbi-kpi-card">
           <div className="pbi-kpi-accent" style={{ background: 'linear-gradient(90deg, #10b981, #34d399)' }} />
           <div className="pbi-kpi-top">
-            <span className="pbi-kpi-title">Resolution Rate</span>
+            <span className="pbi-kpi-title">{t('cs2.analytics.kpiRate')}</span>
             <span className="pbi-kpi-icon">✅</span>
           </div>
           <div className="pbi-kpi-value">{kpis.resolutionRate}%</div>
@@ -625,7 +629,7 @@ const Analytics = () => {
         <div className="pbi-kpi-card">
           <div className="pbi-kpi-accent" style={{ background: 'linear-gradient(90deg, #f59e0b, #fbbf24)' }} />
           <div className="pbi-kpi-top">
-            <span className="pbi-kpi-title">Active Backlog</span>
+            <span className="pbi-kpi-title">{t('cs2.analytics.kpiBacklog')}</span>
             <span className="pbi-kpi-icon">⏳</span>
           </div>
           <div className="pbi-kpi-value">{kpis.reported + kpis.inProgress}</div>
@@ -647,7 +651,7 @@ const Analytics = () => {
         <div className="pbi-kpi-card">
           <div className="pbi-kpi-accent" style={{ background: 'linear-gradient(90deg, #8b5cf6, #a855f7)' }} />
           <div className="pbi-kpi-top">
-            <span className="pbi-kpi-title">Avg Resolution SLA</span>
+            <span className="pbi-kpi-title">{t('cs2.analytics.kpiSla')}</span>
             <span className="pbi-kpi-icon">⏱️</span>
           </div>
           <div className="pbi-kpi-value">{kpis.avgHours}h</div>
@@ -663,7 +667,7 @@ const Analytics = () => {
         <div className="pbi-kpi-card">
           <div className="pbi-kpi-accent" style={{ background: 'linear-gradient(90deg, #f43f5e, #fb7185)' }} />
           <div className="pbi-kpi-top">
-            <span className="pbi-kpi-title">Critical & High Alerts</span>
+            <span className="pbi-kpi-title">{t('cs2.analytics.kpiAlerts')}</span>
             <span className="pbi-kpi-icon">🚨</span>
           </div>
           <div className="pbi-kpi-value">{kpis.criticalHigh}</div>
@@ -682,7 +686,7 @@ const Analytics = () => {
         <div className="pbi-kpi-card">
           <div className="pbi-kpi-accent" style={{ background: 'linear-gradient(90deg, #06b6d4, #22d3ee)' }} />
           <div className="pbi-kpi-top">
-            <span className="pbi-kpi-title">Community Upvotes</span>
+            <span className="pbi-kpi-title">{t('cs2.analytics.kpiVotes')}</span>
             <span className="pbi-kpi-icon">👍</span>
           </div>
           <div className="pbi-kpi-value">{kpis.totalVotes}</div>
@@ -702,7 +706,7 @@ const Analytics = () => {
         <div className="pbi-panel">
           <div className="pbi-panel-head">
             <div>
-              <h2 className="pbi-panel-title">📊 Bar Plot — Issues by Category & Status</h2>
+              <h2 className="pbi-panel-title">{t('cs2.analytics.barTitle')}</h2>
               <p className="pbi-panel-sub">Click any category bar to cross-filter the entire BI studio</p>
             </div>
             <div className="pbi-seg-control">
@@ -760,7 +764,7 @@ const Analytics = () => {
         <div className="pbi-panel">
           <div className="pbi-panel-head">
             <div>
-              <h2 className="pbi-panel-title">📈 Line Plot — Reported vs. Resolved Velocity Trend</h2>
+              <h2 className="pbi-panel-title">{t('cs2.analytics.lineTitle')}</h2>
               <p className="pbi-panel-sub">Daily civic intake, resolution throughput & net open backlog curve</p>
             </div>
           </div>
@@ -790,7 +794,7 @@ const Analytics = () => {
         <div className="pbi-panel">
           <div className="pbi-panel-head">
             <div>
-              <h2 className="pbi-panel-title">📦 Box Plot — Resolution SLA Distribution (Hours) by Category</h2>
+              <h2 className="pbi-panel-title">{t('cs2.analytics.boxTitle')}</h2>
               <p className="pbi-panel-sub">Statistical Min / Q1 / Median / Q3 / Max whiskers — hover or click any box</p>
             </div>
           </div>
@@ -895,7 +899,7 @@ const Analytics = () => {
         <div className="pbi-panel">
           <div className="pbi-panel-head">
             <div>
-              <h2 className="pbi-panel-title">🍩 Category Composition</h2>
+              <h2 className="pbi-panel-title">{t('cs2.analytics.donutTitle')}</h2>
               <p className="pbi-panel-sub">Share of raised tokens by exact civic issue type</p>
             </div>
           </div>
@@ -938,7 +942,7 @@ const Analytics = () => {
         <div className="pbi-panel">
           <div className="pbi-panel-head">
             <div>
-              <h2 className="pbi-panel-title">🏙️ Horizontal Bar Plot — Top Municipal Hotspot Zones</h2>
+              <h2 className="pbi-panel-title">{t('cs2.analytics.hotspotTitle')}</h2>
               <p className="pbi-panel-sub">Areas ranked by highest volume of reported civic tokens</p>
             </div>
           </div>
@@ -962,7 +966,7 @@ const Analytics = () => {
         <div className="pbi-panel">
           <div className="pbi-panel-head">
             <div>
-              <h2 className="pbi-panel-title">🗺️ Geospatial Hotspot Intelligence Map</h2>
+              <h2 className="pbi-panel-title">{t('cs2.analytics.mapTitle')}</h2>
               <p className="pbi-panel-sub">Interactive GIS pins colored by live status (Green = Resolved, Amber = WIP, Red = Open)</p>
             </div>
           </div>
@@ -1007,7 +1011,7 @@ const Analytics = () => {
       <section className="pbi-panel">
         <div className="pbi-panel-head">
           <div>
-            <h2 className="pbi-panel-title">📋 Power BI Drill-Down Matrix — Live Token Register</h2>
+            <h2 className="pbi-panel-title">{t('cs2.analytics.matrixTitle')}</h2>
             <p className="pbi-panel-sub">Click any column header to sort • Exact AI categories, raised Token IDs & community votes</p>
           </div>
           <span style={{ fontSize: '12px', color: 'var(--pbi-muted)', fontWeight: 700 }}>

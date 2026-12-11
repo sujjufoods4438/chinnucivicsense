@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { QRCodeCanvas } from 'qrcode.react';
+import LanguageSelector from '../components/LanguageSelector';
 import {
   getCategoryMeta,
   mergeWithLocalIssues,
@@ -16,6 +18,7 @@ import {
 import '../styles/CivicSense2.css';
 
 function PublicTracker({ mode = 'track' }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const initialToken = new URLSearchParams(location.search).get('token') || '';
@@ -52,20 +55,19 @@ function PublicTracker({ mode = 'track' }) {
       <div className="cs2-shell" style={{ maxWidth: 1040 }}>
         <header className="cs2-hero">
           <div>
-            <div className="cs2-badge">🏛️ Open Public Portal — No Login Required</div>
-            <h1>{isTransparency ? '🏛️ Public Ward Transparency Scorecard' : '🔍 Guest Civic Token Tracker'}</h1>
+            <div className="cs2-badge">🏛️ {t('cs2.brand')} — Public Portal</div>
+            <h1>{isTransparency ? t('cs2.tracker.transparencyTitle') : t('cs2.tracker.guestTitle')}</h1>
             <p>
-              {isTransparency
-                ? 'Open municipal accountability: live ward resolution rates, SLA performance & verified civic tokens'
-                : 'Enter any raised CivicSense Token ID to view its live action timeline, SHA-256 proof & PDF receipt'}
+              {isTransparency ? t('cs2.tracker.transparencySub') : t('cs2.tracker.guestSub')}
             </p>
           </div>
           <div className="cs2-hero-actions">
+            <LanguageSelector dark />
             <button className="cs2-btn cs2-btn-primary" onClick={() => navigate(isTransparency ? '/track' : '/transparency')}>
-              {isTransparency ? '🔍 Track Token' : '🏛️ Public Transparency'}
+              {isTransparency ? `🔍 ${t('cs2.nav.tracker')}` : `🏛️ ${t('cs2.nav.transparency')}`}
             </button>
-            <button className="cs2-btn cs2-btn-gold" onClick={() => navigate('/civicsense-2')}>🚀 CivicSense 2.0 Hub</button>
-            <button className="cs2-btn" onClick={() => navigate('/login')}>👤 Citizen Login</button>
+            <button className="cs2-btn cs2-btn-gold" onClick={() => navigate('/civicsense-2')}>🚀 {t('cs2.brand')}</button>
+            <button className="cs2-btn" onClick={() => navigate('/login')}>👤 Login</button>
           </div>
         </header>
 
@@ -83,13 +85,13 @@ function PublicTracker({ mode = 'track' }) {
               {matched && (
                 <>
                   <button className="cs2-btn cs2-btn-gold" onClick={() => downloadIssueReceiptPDF(matched)}>
-                    📄 Download PDF Receipt
+                    {t('cs2.tracker.pdfReceipt')}
                   </button>
                   <button
                     className="cs2-btn cs2-btn-primary"
-                    onClick={() => speakAloud(`Token ${matched.tokenId}. Issue category ${getCategoryMeta(matched.issueType).label}. Current status is ${matched.status}. Location ${matched.location?.streetName}.`)}
+                    onClick={() => speakAloud(`Token ${matched.tokenId}. ${t(`cs2.categories.${matched.issueType}`, getCategoryMeta(matched.issueType).label)}. ${matched.status}.`)}
                   >
-                    🔊 Read Aloud
+                    {t('cs2.tracker.readAloud')}
                   </button>
                 </>
               )}

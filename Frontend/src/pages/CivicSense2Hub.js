@@ -1,6 +1,9 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { QRCodeCanvas } from 'qrcode.react';
+import LanguageSelector from '../components/LanguageSelector';
+import { SUPPORTED_LANGUAGES } from '../i18n/cs2Translations';
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -64,6 +67,7 @@ const QR_ASSETS = [
 ];
 
 function CivicSense2Hub({ embedded = false, initialTab = 'all50' }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState(initialTab);
   const [toast, setToast] = useState('');
@@ -475,18 +479,17 @@ function CivicSense2Hub({ embedded = false, initialTab = 'all50' }) {
         {!embedded && (
         <header className="cs2-hero">
           <div>
-            <div className="cs2-badge">🚀 Sujju Software Solutions • 50+ Live Capabilities</div>
-            <h1>CivicSense AI 2.0 — Smart Urban Governance Suite</h1>
-            <p>
-              Report • Analyze • Predict • Assign • Resolve • Prevent — Unified Citizen, Field Ops, AI, Cybersecurity & IoT Platform
-            </p>
+            <div className="cs2-badge">🚀 {t('cs2.heroBadge')}</div>
+            <h1>{t('cs2.heroTitle')}</h1>
+            <p>{t('cs2.heroSub')}</p>
           </div>
           <div className="cs2-hero-actions">
-            <button className="cs2-btn" onClick={() => navigate('/citizen-dashboard')}>📋 Citizen Dashboard</button>
-            <button className="cs2-btn cs2-btn-green" onClick={() => navigate('/report-issue')}>📷 Report Issue</button>
-            <button className="cs2-btn cs2-btn-primary" onClick={() => navigate('/analytics')}>📊 Power BI Analytics</button>
-            <button className="cs2-btn cs2-btn-gold" onClick={() => navigate('/leaderboard')}>🏆 Leaderboard</button>
-            <button className="cs2-btn" onClick={() => navigate('/track')}>🔍 Guest Tracker</button>
+            <LanguageSelector dark />
+            <button className="cs2-btn" onClick={() => navigate('/citizen-dashboard')}>📋 {t('cs2.nav.dashboard')}</button>
+            <button className="cs2-btn cs2-btn-green" onClick={() => navigate('/report-issue')}>📷 {t('cs2.nav.report')}</button>
+            <button className="cs2-btn cs2-btn-primary" onClick={() => navigate('/analytics')}>📊 {t('cs2.nav.analytics')}</button>
+            <button className="cs2-btn cs2-btn-gold" onClick={() => navigate('/leaderboard')}>🏆 {t('cs2.nav.leaderboard')}</button>
+            <button className="cs2-btn" onClick={() => navigate('/track')}>🔍 {t('cs2.nav.tracker')}</button>
           </div>
         </header>
         )}
@@ -494,13 +497,13 @@ function CivicSense2Hub({ embedded = false, initialTab = 'all50' }) {
         {/* Module Tabs */}
         <nav className="cs2-tabs" role="tablist" aria-label="CivicSense 2.0 Modules">
           {[
-            { id: 'all50', label: '⚡ Run All 50 Features (1–50)' },
-            { id: 'innovations', label: '🚀 2.0 Innovations & Digital Twin' },
-            { id: 'citizen', label: '👤 Citizen Experience (1–10)' },
-            { id: 'field', label: '👷 Officials & Field Teams (11–20)' },
-            { id: 'ai', label: '🤖 AI & Predictive (21–30)' },
-            { id: 'security', label: '🛡️ Cybersecurity & Trust (31–40)' },
-            { id: 'iot', label: '🌍 Community, Access & IoT (41–50)' },
+            { id: 'all50', label: t('cs2.tabs.all50') },
+            { id: 'innovations', label: t('cs2.tabs.innovations') },
+            { id: 'citizen', label: t('cs2.tabs.citizen') },
+            { id: 'field', label: t('cs2.tabs.field') },
+            { id: 'ai', label: t('cs2.tabs.ai') },
+            { id: 'security', label: t('cs2.tabs.security') },
+            { id: 'iot', label: t('cs2.tabs.iot') },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -1029,9 +1032,9 @@ function CivicSense2Hub({ embedded = false, initialTab = 'all50' }) {
                     <option value="open_drain">🚰 Open Drain</option>
                   </select>
                   <select className="cs2-select" value={aiLang} onChange={(e) => setAiLang(e.target.value)}>
-                    <option value="hi">Hindi (हिंदी)</option>
-                    <option value="te">Telugu (తెలుగు)</option>
-                    <option value="en">English</option>
+                    {SUPPORTED_LANGUAGES.map((l) => (
+                      <option key={l.code} value={l.code}>{l.native} ({l.name})</option>
+                    ))}
                   </select>
                 </div>
                 <textarea className="cs2-textarea" rows={3} value={aiInputText} onChange={(e) => setAiInputText(e.target.value)} />

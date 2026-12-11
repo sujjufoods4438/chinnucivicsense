@@ -32,6 +32,7 @@ import {
   saveSubmittedIssueRecord,
 } from '../utils/civicStore';
 import { VoiceReporter } from '../utils/voiceReporter';
+import LanguageSelector from '../components/LanguageSelector';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { MapContainer, TileLayer, Marker } from 'react-leaflet';
 
@@ -60,7 +61,7 @@ const VALID_ISSUE_TYPES = [
 ];
 
 function ReportIssue() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [formData, setFormData] = useState({
     issueType: '',
     title: '',
@@ -1040,11 +1041,7 @@ function ReportIssue() {
             }}>
               {modelStatus === 'ready' ? '🟢 AI Vision Ready' : modelStatus === 'loading' ? '⏳ AI Loading...' : '⚡ Smart Classifier Active'}
             </span>
-            <select value={i18n.language} onChange={(e) => i18n.changeLanguage(e.target.value)} style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #d1d5db' }}>
-              <option value="en">English</option>
-              <option value="hi">Hindi</option>
-              <option value="te">Telugu</option>
-            </select>
+            <LanguageSelector />
           </div>
         </div>
 
@@ -1223,7 +1220,7 @@ function ReportIssue() {
                         boxShadow: '0 4px 12px rgba(16, 185, 129, 0.28)',
                       }}
                     >
-                      {previewSrc && photoSource === 'live_camera' ? '🔁 Retake Live Photo' : '📷 Start Live Camera'}
+                      {previewSrc && photoSource === 'live_camera' ? '🔁 Retake Live Photo' : t('cs2.report.liveCameraBtn')}
                     </button>
                     <button
                       type="button"
@@ -1239,7 +1236,7 @@ function ReportIssue() {
                         cursor: 'pointer',
                       }}
                     >
-                      🖼️ Choose Real Photo from Gallery
+                      {t('cs2.report.galleryBtn')}
                     </button>
                   </>
                 )}
@@ -1252,7 +1249,7 @@ function ReportIssue() {
                   color: '#b91c1c',
                   border: '1px solid #fecaca',
                 }}>
-                  🛡️ AI-Generated & Stock Images Auto-Rejected
+                  {t('cs2.report.antiAiBadge')}
                 </span>
               </div>
 
@@ -1564,7 +1561,7 @@ function ReportIssue() {
                     }}
                   >
                     <span style={{ fontSize: '22px' }}>{cat.icon}</span>
-                    <span style={{ fontSize: '13px', fontWeight: 700 }}>{cat.label}</span>
+                    <span style={{ fontSize: '13px', fontWeight: 700 }}>{t(`cs2.categories.${cat.key}`, cat.label)}</span>
                   </button>
                 );
               })}
@@ -1734,7 +1731,7 @@ function ReportIssue() {
 
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             <button type="submit" disabled={loading || aiDetecting} className="submit-btn" style={{ flex: 2 }}>
-              {loading ? '📤 Raising Token & Syncing...' : '🎫 Submit Issue & Raise Token'}
+              {loading ? '📤 Raising Token & Syncing...' : t('cs2.report.submitTokenBtn')}
             </button>
             <button
               type="button"
@@ -1763,7 +1760,7 @@ function ReportIssue() {
                 cursor: 'pointer',
               }}
             >
-              📶 Save Offline Draft
+              {t('cs2.report.offlineDraftBtn')}
             </button>
           </div>
         </form>
