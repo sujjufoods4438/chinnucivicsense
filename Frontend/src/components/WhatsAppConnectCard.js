@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
+import WhatsAppAIAgent from './WhatsAppAIAgent';
 import {
   getWhatsAppConfig,
   saveWhatsAppConfig,
@@ -17,6 +18,7 @@ import {
 import { getCommunityIoT } from '../utils/civic20Store';
 
 function WhatsAppConnectCard({ compact = false, onToast }) {
+  const [activeView, setActiveView] = useState('agent');
   const [config, setConfig] = useState(getWhatsAppConfig);
   const [citizenInput, setCitizenInput] = useState(config.citizenPhone || '');
   const [helplineInput, setHelplineInput] = useState(config.helplinePhone || '919999999999');
@@ -136,6 +138,53 @@ function WhatsAppConnectCard({ compact = false, onToast }) {
         </span>
       </div>
 
+      {/* Mode Switcher: Interactive WhatsApp AI Option Agent vs Connect/QR/API Links */}
+      <div style={{ display: 'flex', gap: '8px', marginBottom: '14px', flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          onClick={() => setActiveView('agent')}
+          style={{
+            flex: 1,
+            minWidth: '180px',
+            padding: '9px 12px',
+            borderRadius: '10px',
+            border: activeView === 'agent' ? '1px solid #22c55e' : '1px solid rgba(148,163,184,0.28)',
+            background: activeView === 'agent' ? 'linear-gradient(135deg, #16a34a, #22c55e)' : 'rgba(15,23,42,0.7)',
+            color: activeView === 'agent' ? '#052e16' : '#cbd5e1',
+            fontWeight: 900,
+            fontSize: '12.5px',
+            cursor: 'pointer',
+          }}
+        >
+          🤖 WhatsApp AI Agent (Select Options)
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveView('connect')}
+          style={{
+            flex: 1,
+            minWidth: '180px',
+            padding: '9px 12px',
+            borderRadius: '10px',
+            border: activeView === 'connect' ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.28)',
+            background: activeView === 'connect' ? 'linear-gradient(135deg, #0284c7, #38bdf8)' : 'rgba(15,23,42,0.7)',
+            color: activeView === 'connect' ? '#082f49' : '#cbd5e1',
+            fontWeight: 900,
+            fontSize: '12.5px',
+            cursor: 'pointer',
+          }}
+        >
+          🔗 WhatsApp Web, QR & Cloud API Links
+        </button>
+      </div>
+
+      {activeView === 'agent' ? (
+        <WhatsAppAIAgent
+          phone={citizenInput || config.citizenPhone || helplineInput || config.helplinePhone}
+          onToast={notify}
+        />
+      ) : (
+        <>
       {/* Connect Numbers Form */}
       <form
         onSubmit={handleSaveNumbers}
@@ -401,6 +450,8 @@ function WhatsAppConnectCard({ compact = false, onToast }) {
           </span>
         </div>
       </div>
+        </>
+      )}
 
       {statusMsg && (
         <div style={{ marginTop: '12px', padding: '8px 12px', borderRadius: '8px', background: 'rgba(34,197,94,0.2)', border: '1px solid #4ade80', color: '#bbf7d0', fontSize: '12.5px', fontWeight: 700 }}>

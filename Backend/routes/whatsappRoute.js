@@ -1,5 +1,10 @@
 const express = require('express');
 const router = express.Router();
+const {
+  processWhatsAppAgentMessage,
+  buildMetaCloudApiPayload,
+  getAgentStats,
+} = require('../utils/whatsappAgentEngine');
 
 /**
  * CivicSense AI 2.0 — WhatsApp Integration Routes
@@ -53,7 +58,8 @@ router.get('/webhook', (req, res) => {
 });
 
 // 2. Incoming WhatsApp Messages Webhook (POST /api/whatsapp/webhook)
-router.post('/webhook', (req, res) => {
+// Parses text, interactive button replies, and interactive list selections -> runs CivicSense AI Option Agent
+router.post('/webhook', async (req, res) => {
   try {
     const entry = req.body?.entry?.[0];
     const change = entry?.changes?.[0]?.value;
@@ -61,14 +67,47 @@ router.post('/webhook', (req, res) => {
 
     if (message) {
       const from = message.from;
-      const text = message.text?.body || 'Media report received';
-      console.log(`[WhatsApp Incoming] From ${from}: ${text}`);
+      const buttonReply = message.interactive?.button_reply;
+      const listReply = message.interactive?.list_reply;
+      const optionId = buttonReply?.id || listReply?.id || '';
+      const text =
+        buttonReply?.title ||
+        listReply?.title ||
+        message.text?.body ||
+        (message.type === 'image' ? '1' : 'MENU');
+
+      console.log(`[WhatsApp AI Agent] From ${from}: text="${text}" optionId="${optionId}"`);
+
+      const agentReply = processWhatsAppAgentMessage({ phone: from, text, optionId });
+
       if (req.io) {
         req.io.emit('whatsapp_report', {
           from,
           text,
+          optionId,
+          reply: agentReply.text,
+          raisedTicket: agentReply.raisedTicket || null,
           receivedAt: new Date().toISOString(),
         });
+      }
+
+      // Automatically send native WhatsApp Interactive Buttons / List Menu reply if Cloud API credentials exist
+      const waToken = process.env.WHATSAPP_ACCESS_TOKEN;
+      const waPhoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+      if (waToken && waPhoneId && from) {
+        const cloudPayload = buildMetaCloudApiPayload(from, agentReply);
+        try {
+          await fetch(`https://graph.facebook.com/v20.0/${waPhoneId}/messages`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${waToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(cloudPayload),
+          });
+        } catch (sendErr) {
+          console.warn('WhatsApp AI Agent auto-reply failed:', sendErr.message);
+        }
       }
     }
     res.sendStatus(200);
@@ -76,6 +115,23 @@ router.post('/webhook', (req, res) => {
     console.error('WhatsApp webhook error:', err.message);
     res.sendStatus(200);
   }
+});
+
+// 2b. Interactive WhatsApp AI Agent Simulator API (POST /api/whatsapp/agent/message)
+router.post('/agent/message', (req, res) => {
+  const { phone = '919999999999', text = '', optionId = '' } = req.body || {};
+  const reply = processWhatsAppAgentMessage({ phone, text, optionId });
+  const cloudApiPayload = buildMetaCloudApiPayload(String(phone).replace(/[^\d]/g, '') || '919999999999', reply);
+  return res.status(200).json({
+    success: true,
+    reply,
+    cloudApiPayload,
+  });
+});
+
+// 2c. WhatsApp AI Agent Live Stats (GET /api/whatsapp/agent/stats)
+router.get('/agent/stats', (req, res) => {
+  return res.status(200).json({ success: true, ...getAgentStats() });
 });
 
 // 3. Outbound WhatsApp Sender (POST /api/whatsapp/send)
