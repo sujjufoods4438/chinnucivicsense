@@ -97,27 +97,26 @@ export function runClientWhatsAppAgent(state, { text = '', optionId = '' }) {
     return { state: nextState, reply: buildWelcomeMenu(nextState.lang) };
   }
 
-  // Option 1: Report Civic Issue -> Category Selection
+  // Option 1: Report Civic Issue -> Real Photo Upload (Replaces manual category selection)
   if (picked === 'menu_report' || (nextState.step === 'MAIN_MENU' && (lower === '1' || lower.includes('report')))) {
-    nextState.step = 'REPORT_CATEGORY';
+    nextState.step = 'REPORT_PHOTO';
     nextState.draft = {};
     return {
       state: nextState,
       reply: {
         text: [
-          '📋 Step 1 of 3 — Select Civic Issue Category:',
+          '📸 Step 1 of 3 — Upload a Real Civic Photo (AI Auto-Detects Issue):',
           '',
-          ...WA_AGENT_CATEGORIES.map((c) => `${c.num}️⃣ ${c.icon} ${c.label}`),
-          '',
-          'Tap an option below or reply 1–6 (reply 0 for Main Menu).',
+          '• Tap 📷 Live Camera or 🖼️ Gallery Photo below.',
+          '• Our AI automatically identifies Garbage, Pothole, Water Leak, Streetlight, Open Drain, or Damaged Road.',
+          '• 🚫 Screenshots, AI-generated images, and non-civic photos are automatically rejected!',
         ].join('\n'),
-        interactiveType: 'list',
-        listButtonLabel: '☰ Choose Issue Category',
-        options: WA_AGENT_CATEGORIES.map((c) => ({
-          id: c.id,
-          title: `${c.icon} ${c.label}`,
-          description: c.dept,
-        })),
+        interactiveType: 'photo_upload',
+        options: [
+          { id: 'action_camera', title: '📷 Open Live Camera' },
+          { id: 'action_gallery', title: '🖼️ Real Gallery Photo' },
+          { id: 'menu_home', title: '🏠 Main Menu' },
+        ],
       },
     };
   }
@@ -299,35 +298,20 @@ export function runClientWhatsAppAgent(state, { text = '', optionId = '' }) {
     };
   }
 
-  // Step 1 -> Category Picked -> Ask Location
-  if (picked.startsWith('cat_') || nextState.step === 'REPORT_CATEGORY') {
-    const cat = WA_AGENT_CATEGORIES.find(
-      (c) =>
-        c.id === picked ||
-        c.num === lower ||
-        lower.includes(c.key.replace('_', ' ')) ||
-        lower.includes(c.label.toLowerCase())
-    );
-    if (cat) {
-      nextState.draft.category = cat;
-      nextState.step = 'REPORT_LOCATION';
-      return {
-        state: nextState,
-        reply: {
-          text: [
-            `✅ Category Selected: ${cat.icon} ${cat.label} (${cat.dept})`,
-            '',
-            '📍 Step 2 of 3 — Select a Location Zone or Type Your Street Address:',
-          ].join('\n'),
-          interactiveType: 'button',
-          options: [
-            { id: 'loc_mg_road', title: '📍 MG Road / Benz Circle' },
-            { id: 'loc_patamata', title: '📍 Patamata / Auto Nagar' },
-            { id: 'loc_gandhi_nagar', title: '📍 Gandhi Nagar / Center' },
-          ],
-        },
-      };
-    }
+  // Step 1 -> Waiting for Verified Real Photo (block manual text guessing)
+  if (nextState.step === 'REPORT_PHOTO') {
+    return {
+      state: nextState,
+      reply: {
+        text: '📸 Please capture a real photo with 📷 Live Camera or upload a real photo from 🖼️ Gallery so our AI can verify authenticity (rejecting screenshots & AI-generated images) and auto-detect the exact civic issue!',
+        interactiveType: 'photo_upload',
+        options: [
+          { id: 'action_camera', title: '📷 Open Live Camera' },
+          { id: 'action_gallery', title: '🖼️ Real Gallery Photo' },
+          { id: 'menu_home', title: '🏠 Main Menu' },
+        ],
+      },
+    };
   }
 
   // Step 2 -> Location Picked -> Ask Priority
@@ -381,10 +365,14 @@ export function runClientWhatsAppAgent(state, { text = '', optionId = '' }) {
 
     const rec = saveSubmittedIssueRecord({
       issueType: cat.key,
-      title: `${cat.label} at ${street} (WhatsApp AI)`,
-      description: `Reported via CivicSense AI 2.0 WhatsApp Option Agent (${cat.dept}). Priority: ${prio.toUpperCase()}.`,
+      title: nextState.draft.generatedTitle || `${cat.label} at ${street} (WhatsApp AI)`,
+      description:
+        nextState.draft.generatedDescription ||
+        `Verified real photo report via CivicSense AI 2.0 WhatsApp Agent (${cat.dept}). Priority: ${prio.toUpperCase()}.`,
       location: { streetName: street, area: 'WhatsApp AI Zone', city: 'Vijayawada' },
       priority: prio,
+      imagePreview: nextState.draft.imagePreview || null,
+      evidenceHash: nextState.draft.evidenceHash || undefined,
       user,
     });
 
@@ -395,15 +383,17 @@ export function runClientWhatsAppAgent(state, { text = '', optionId = '' }) {
       state: nextState,
       reply: {
         text: [
-          '🎉 Civic Token Raised via WhatsApp AI Agent!',
+          '🎉 Civic Token Raised via Verified Real Photo!',
           '',
           `🎫 Token ID: ${rec.tokenId}`,
-          `🏷️ Issue: ${cat.icon} ${cat.label}`,
-          `🏢 Department: ${cat.dept}`,
+          `🏷️ AI-Detected Issue: ${cat.icon} ${cat.label} (${cat.dept})`,
           `📍 Location: ${street}, Vijayawada`,
           `⚡ Priority: ${prio.toUpperCase()}`,
+          rec.evidenceHash ? `🔐 SHA-256 Proof: ${String(rec.evidenceHash).slice(0, 14)}…` : '',
           '🏆 Reward: +25 Leaderboard Points (Synced to Dashboard & Community Feed!)',
-        ].join('\n'),
+        ]
+          .filter(Boolean)
+          .join('\n'),
         raisedRecord: rec,
         interactiveType: 'button',
         options: [

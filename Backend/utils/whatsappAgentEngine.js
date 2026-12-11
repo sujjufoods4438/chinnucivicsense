@@ -114,27 +114,21 @@ function processWhatsAppAgentMessage({ phone = 'guest', text = '', optionId = ''
 
   // Handle Main Menu options (works from any step when tapped via interactive button/list)
   if (picked === 'menu_report' || (session.step === 'MAIN_MENU' && (lower === '1' || lower.includes('report')))) {
-    session.step = 'REPORT_CATEGORY';
+    session.step = 'REPORT_PHOTO';
     session.draft = {};
     return {
       text: [
-        '📋 *Step 1 of 3 — Select Civic Issue Category:*',
+        '📸 *Step 1 of 3 — Send a Real Civic Photo (Camera or Real Gallery):*',
         '',
-        ...CATEGORIES.map((c) => `${c.num}️⃣ ${c.icon} ${c.label}`),
-        '',
-        'Tap an option below or reply with 1–6 (reply *0* for Main Menu).',
+        '• Snap a live camera photo or send a real civic photo from your gallery.',
+        '• CivicSense AI automatically detects the exact issue category (Garbage, Pothole, Water Leak, Streetlight, Open Drain, or Damaged Road).',
+        '• 🚫 Screenshots & AI-generated images are automatically rejected!',
       ].join('\n'),
-      interactiveType: 'list',
-      listButtonLabel: 'Choose Category',
-      options: CATEGORIES.map((c) => ({
-        id: c.id,
-        title: `${c.icon} ${c.label}`,
-        description: c.dept,
-      })),
-      quickButtons: [
-        { id: 'cat_garbage', title: '🗑️ Garbage' },
-        { id: 'cat_pothole', title: '🕳️ Pothole' },
-        { id: 'cat_water_leak', title: '💧 Water Leak' },
+      interactiveType: 'button',
+      options: [
+        { id: 'action_camera', title: '📷 Live Camera Photo' },
+        { id: 'action_gallery', title: '🖼️ Real Gallery Photo' },
+        { id: 'menu_home', title: '🏠 Main Menu' },
       ],
     };
   }
@@ -266,17 +260,17 @@ function processWhatsAppAgentMessage({ phone = 'guest', text = '', optionId = ''
     };
   }
 
-  // Step: REPORT_CATEGORY
-  if (picked.startsWith('cat_') || session.step === 'REPORT_CATEGORY') {
-    const cat = CATEGORIES.find(
-      (c) => c.id === picked || c.num === lower || lower.includes(c.key.replace('_', ' ')) || lower.includes(c.label.toLowerCase())
-    );
-    if (cat) {
+  // Step: REPORT_PHOTO (accepts verified real image payload or prompts for real photo)
+  if (session.step === 'REPORT_PHOTO' || picked.startsWith('verified_photo_')) {
+    if (picked.startsWith('verified_photo_')) {
+      const catKey = picked.replace(/^verified_photo_/i, '');
+      const cat = CATEGORIES.find((c) => c.key === catKey) || CATEGORIES[0];
       session.draft.category = cat;
       session.step = 'REPORT_LOCATION';
       return {
         text: [
-          `✅ Selected: *${cat.icon} ${cat.label}* (${cat.dept})`,
+          `✅ *Verified Real Civic Photo!*`,
+          `🏷️ *AI-Detected Issue:* ${cat.icon} ${cat.label} (${cat.dept})`,
           '',
           '📍 *Step 2 of 3 — Choose or Type the Street / Area Location:*',
           'Tap a quick zone below or type your exact street address:',
@@ -289,6 +283,16 @@ function processWhatsAppAgentMessage({ phone = 'guest', text = '', optionId = ''
         ],
       };
     }
+
+    return {
+      text: '📸 *Real Civic Photo Required:* Please attach a real photo captured with your camera or gallery (screenshots and AI-generated images are blocked).',
+      interactiveType: 'button',
+      options: [
+        { id: 'action_camera', title: '📷 Live Camera Photo' },
+        { id: 'action_gallery', title: '🖼️ Real Gallery Photo' },
+        { id: 'menu_home', title: '🏠 Main Menu' },
+      ],
+    };
   }
 
   // Step: REPORT_LOCATION

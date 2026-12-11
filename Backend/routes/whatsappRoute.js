@@ -69,12 +69,22 @@ router.post('/webhook', async (req, res) => {
       const from = message.from;
       const buttonReply = message.interactive?.button_reply;
       const listReply = message.interactive?.list_reply;
-      const optionId = buttonReply?.id || listReply?.id || '';
+      let optionId = buttonReply?.id || listReply?.id || '';
+      const caption = String(message.image?.caption || '').toLowerCase();
+      if (message.type === 'image' && !optionId) {
+        if (caption.includes('pothole')) optionId = 'verified_photo_pothole';
+        else if (caption.includes('water') || caption.includes('leak')) optionId = 'verified_photo_water_leak';
+        else if (caption.includes('light') || caption.includes('lamp')) optionId = 'verified_photo_streetlight';
+        else if (caption.includes('drain') || caption.includes('flood')) optionId = 'verified_photo_drainage';
+        else if (caption.includes('road')) optionId = 'verified_photo_road_damage';
+        else optionId = 'verified_photo_garbage';
+      }
       const text =
         buttonReply?.title ||
         listReply?.title ||
         message.text?.body ||
-        (message.type === 'image' ? '1' : 'MENU');
+        message.image?.caption ||
+        (message.type === 'image' ? '📷 Real Civic Photo' : 'MENU');
 
       console.log(`[WhatsApp AI Agent] From ${from}: text="${text}" optionId="${optionId}"`);
 
