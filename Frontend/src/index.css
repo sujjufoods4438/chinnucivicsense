@@ -16,3 +16,32 @@ code {
 * {
   box-sizing: border-box;
 }
+
+/* CivicSense 2.0 Accessibility Modes (Features 41-42) */
+html.a11y-large-text {
+  font-size: 120%;
+}
+
+html.a11y-large-text body,
+html.a11y-large-text button,
+html.a11y-large-text input,
+html.a11y-large-text select,
+html.a11y-large-text textarea {
+  font-size: 1.08rem;
+}
+
+html.a11y-high-contrast {
+  filter: contrast(1.22) saturate(1.12);
+}
+
+html.a11y-high-contrast button,
+html.a11y-high-contrast a,
+html.a11y-high-contrast input,
+html.a11y-high-contrast select {
+  outline-offset: 2px;
+}
+
+:focus-visible {
+  outline: 3px solid #38bdf8;
+  outline-offset: 2px;
+}

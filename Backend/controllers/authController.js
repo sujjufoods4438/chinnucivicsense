@@ -168,9 +168,9 @@ exports.getCurrentUser = async (req, res) => {
 exports.getLeaderboard = async (req, res) => {
   try {
     const topUsers = await User.find({ role: 'citizen' })
-      .select('name points badges')
+      .select('name email points badges')
       .sort({ points: -1 })
-      .limit(10);
+      .limit(50);
       
     res.status(200).json({
       success: true,

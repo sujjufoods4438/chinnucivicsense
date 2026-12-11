@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import axios from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
 import { API_BASE_URL, API_URL } from '../config';
+import { getLoginLockout, recordLoginAttempt } from '../utils/civic20Store';
 import '../styles/Auth.css';
 
 function Login() {
@@ -14,6 +15,15 @@ function Login() {
   const handleLogin = async (e) => {
     e.preventDefault();
     setError('');
+
+    // CivicSense 2.0 Feature 33: Brute-Force Login Lockout Protection
+    const lock = getLoginLockout();
+    if (lock.lockedUntil && lock.lockedUntil > Date.now()) {
+      const secs = Math.ceil((lock.lockedUntil - Date.now()) / 1000);
+      setError(`🔒 Account temporarily locked after 5 failed attempts. Please wait ${secs}s before retrying.`);
+      return;
+    }
+
     setLoading(true);
 
     const maxRetries = 3;
@@ -27,6 +37,7 @@ function Login() {
         });
 
         if (response.data.success) {
+          recordLoginAttempt(true);
           localStorage.setItem('token', response.data.token);
           localStorage.setItem('user', JSON.stringify(response.data.user));
           navigate('/citizen-dashboard');
@@ -37,8 +48,13 @@ function Login() {
         if (attempt === maxRetries) {
           console.error('All login attempts failed:', err);
           if (err.response) {
+            const lockState = recordLoginAttempt(false);
             const errorMsg = err.response.data.message || err.response.data.error || 'Login failed';
-            setError(errorMsg);
+            setError(
+              lockState.lockedUntil
+                ? '🔒 5 failed login attempts — login locked for 2 minutes for your security.'
+                : `${errorMsg} (${lockState.failedAttempts}/5 attempts)`
+            );
           } else if (err.request) {
             setError(`Backend waking up... Try again in 60s (${API_BASE_URL})`);
           } else {
@@ -88,6 +104,11 @@ function Login() {
         <p>
           Are you an admin? <Link to="/admin-login">Admin Login</Link>
         </p>
+        <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
+          <Link to="/track" style={{ color: '#2563eb', fontWeight: 700 }}>🔍 Guest Token Tracker (No Login Needed)</Link>
+          <Link to="/transparency" style={{ color: '#059669', fontWeight: 700 }}>🏛️ Public Ward Transparency Scorecard</Link>
+          <Link to="/civicsense-2" style={{ color: '#7c3aed', fontWeight: 700 }}>🚀 Explore CivicSense AI 2.0 Hub</Link>
+        </div>
       </div>
     </div>
   );

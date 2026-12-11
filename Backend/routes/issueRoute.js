@@ -42,8 +42,8 @@ router.get('/stats/dashboard', protect, authorize('admin'), getStatistics); // G
 router.get('/:id', getIssueById); // Get issue by ID
 router.post('/:id/upvote', protect, upvoteIssue); // Upvote issue
 
-// Admin routes
-router.get('/', protect, authorize('admin'), getAllIssues); // Get all issues
+// Community & Admin issues list (allow authenticated citizens & admins)
+router.get('/', protect, getAllIssues); // Get all issues for community feed & admin
 router.put('/:id', protect, authorize('admin'), updateIssue); // Update issue
 router.post('/:id/progress', protect, authorize('admin'), upload.single('image'), addProgressImage); // Add progress image
 

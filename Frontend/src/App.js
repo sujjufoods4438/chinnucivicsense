@@ -9,7 +9,10 @@ import CitizenDashboard from './pages/CitizenDashboard';
 import AdminLiveDetection from './pages/AdminLiveDetection';
 import Analytics from './pages/Analytics';
 import Leaderboard from './pages/Leaderboard.js';
+import CivicSense2Hub from './pages/CivicSense2Hub';
+import PublicTracker from './pages/PublicTracker';
 import AIChatbot from './components/AIChatbot.js';
+import AccessibilityBar from './components/AccessibilityBar';
 
 function App() {
   useEffect(() => {
@@ -32,6 +35,9 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/admin-login" element={<AdminLogin />} />
+        <Route path="/track" element={<PublicTracker mode="track" />} />
+        <Route path="/transparency" element={<PublicTracker mode="transparency" />} />
+        <Route path="/civicsense-2" element={<CivicSense2Hub />} />
 
         {/* Citizen routes */}
         <Route path="/report-issue" element={<ReportIssue />} />
@@ -47,6 +53,7 @@ function App() {
         <Route path="*" element={<Navigate to="/login" />} />
       </Routes>
       <AIChatbot />
+      <AccessibilityBar />
     </Router>
   );
 }

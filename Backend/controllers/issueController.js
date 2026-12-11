@@ -11,22 +11,31 @@ const sendPushNotification = (title, body) => {
 // Create issue report
 exports.createIssueReport = async (req, res) => {
   try {
-    const { description, location, image, latitude, longitude, isLiveDetection } = req.body;
+    const { title, description, location, image, latitude, longitude, isLiveDetection, tokenId, priority, isEmergency, emergencyPriority } = req.body;
     let { issueType } = req.body;
 
     if (!description || !location || typeof location === 'string' && !location.trim()) {
       return res.status(400).json({ success: false, message: 'Please provide description and location' });
     }
 
-    // Validate and normalize issueType from frontend AI
-    const validTypes = ['pothole', 'garbage', 'water_leak', 'damaged_road', 'streetlight', 'other'];
+    // Validate and normalize issueType from frontend AI (all 8 schema types supported)
+    const validTypes = ['garbage', 'pothole', 'road_crack', 'streetlight', 'water_leak', 'open_drain', 'damaged_road', 'other'];
     if (!validTypes.includes(issueType)) {
       issueType = 'other';
     }
 
-    // Auto-detect priority
-    const priorities = ['low', 'medium', 'high'];
-    const autoPriority = priorities[Math.floor(Math.random() * priorities.length)];
+    // Priority from emergency/form or sensible default
+    const validPriorities = ['low', 'medium', 'high', 'critical'];
+    const resolvedPriority = (isEmergency === 'true' || isEmergency === true)
+      ? (validPriorities.includes(emergencyPriority) ? emergencyPriority : 'critical')
+      : (validPriorities.includes(priority) ? priority : 'medium');
+
+    const shortCodes = {
+      garbage: 'GRB', pothole: 'PTH', water_leak: 'WTR', streetlight: 'STL',
+      damaged_road: 'DRD', road_crack: 'RCK', open_drain: 'DRN', other: 'CIV'
+    };
+    const now = new Date();
+    const generatedTokenId = tokenId || `CS-${shortCodes[issueType] || 'CIV'}-${String(now.getFullYear()).slice(-2)}${String(now.getMonth() + 1).padStart(2, '0')}-${Math.floor(1000 + Math.random() * 9000)}`;
 
     let locationObj = location;
     if (location && typeof location === 'string') {
@@ -81,7 +90,9 @@ exports.createIssueReport = async (req, res) => {
     const issueReport = new IssueReport({
       reportedBy: reportedBy,
       issueType,
-      priority: autoPriority,
+      title: (title && title.trim()) ? title.trim() : `${issueType.replace(/_/g, ' ')} issue`,
+      tokenId: generatedTokenId,
+      priority: resolvedPriority,
       description,
       location: locationObj,
       image: imageField,
@@ -95,12 +106,16 @@ exports.createIssueReport = async (req, res) => {
       const User = require('../models/User');
       const user = await User.findById(reportedBy);
       if (user) {
-        user.points += 10;
+        user.points += 25;
         
         // Basic Badge Logic
+        if (user.points >= 25 && !user.badges.includes('First Reporter')) {
+          user.badges.push('First Reporter');
+        }
         if (user.points >= 50 && !user.badges.includes('Civic Hero')) {
           user.badges.push('Civic Hero');
-        } else if (user.points >= 200 && !user.badges.includes('Eco Warrior')) {
+        }
+        if (user.points >= 200 && !user.badges.includes('Eco Warrior')) {
           user.badges.push('Eco Warrior');
         }
         
@@ -112,11 +127,12 @@ exports.createIssueReport = async (req, res) => {
       req.io.emit('new_issue', issueReport);
     }
 
-    sendPushNotification('New Issue Reported', `New ${issueType} issue reported in ${locationObj.city || 'Unknown'}`);
+    sendPushNotification('New Issue Reported', `Token ${generatedTokenId}: New ${issueType} issue reported in ${locationObj.city || 'Unknown'}`);
 
     res.status(201).json({
       success: true,
-      message: 'Issue reported successfully (+10 Points!)',
+      message: `Issue reported successfully! Token ${generatedTokenId} raised (+25 Points!)`,
+      tokenId: generatedTokenId,
       data: issueReport
     });
   } catch (error) {

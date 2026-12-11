@@ -35,6 +35,10 @@ const issueReportSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  tokenId: {
+    type: String,
+    default: ''
+  },
   description: {
     type: String,
     required: [true, 'Please provide issue description'],
