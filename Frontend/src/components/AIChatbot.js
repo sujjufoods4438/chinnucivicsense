@@ -171,8 +171,12 @@ function buildHumanAndCivicReply(query, langCode = 'en', history = []) {
   const issues = mergeWithLocalIssues(getCityBenchmarkIssues());
   const iot = getCommunityIoT();
 
+  if (q.includes('noise') || q.includes('clarity') || q.includes('cancel') || q.includes('background') || q.includes('echo')) {
+    return `Noise Cancellation & Voice Clarity is built right into CivicBot 2.0! Keep ✨ NC enabled in the top bar — it combines hardware noise suppression, echo cancellation, 115Hz rumble removal, speech-presence boost, compression, and an adaptive noise gate so your 🎙️ Voice Messages sound crisp and clear!`;
+  }
+
   if (q.includes('voice') || q.includes('speak') || q.includes('audio') || q.includes('mic') || q.includes('call')) {
-    return `You can have a full voice conversation with me right here! Tap 🎙️ at the bottom to record and send a playable voice message, or tap 📞 Live Voice to chat hands-free back and forth with voice replies!`;
+    return `You can have a full voice conversation with me right here! Tap 🎙️ at the bottom to record and send a noise-cancelled playable voice message, or tap 📞 Live Voice to chat hands-free back and forth with voice replies!`;
   }
 
   if (q.includes('camera') || q.includes('gallery') || q.includes('photo') || q.includes('image') || q.includes('garbage') || q.includes('pothole') || q.includes('report')) {
@@ -232,9 +236,16 @@ const AIChatbot = () => {
   const [voiceChatMode, setVoiceChatMode] = useState(false);
   const [voiceCallState, setVoiceCallState] = useState('idle'); // idle | listening | thinking | speaking
   const [speakingMsgIdx, setSpeakingMsgIdx] = useState(null);
+  const [noiseCancellation, setNoiseCancellation] = useState(true);
+  const [voiceClarityLevel, setVoiceClarityLevel] = useState(0);
+  const [noiseGateActive, setNoiseGateActive] = useState(false);
 
   const mediaRecorderRef = useRef(null);
   const micStreamRef = useRef(null);
+  const processedStreamRef = useRef(null);
+  const audioCtxRef = useRef(null);
+  const clarityRafRef = useRef(null);
+  const noiseCancellationRef = useRef(true);
   const audioChunksRef = useRef([]);
   const recordTimerRef = useRef(null);
   const recordSecondsRef = useRef(0);
@@ -309,6 +320,10 @@ const AIChatbot = () => {
   }, [autoSpeak]);
 
   useEffect(() => {
+    noiseCancellationRef.current = noiseCancellation;
+  }, [noiseCancellation]);
+
+  useEffect(() => {
     i18nLangRef.current = i18n.language;
   }, [i18n.language]);
 
@@ -342,6 +357,15 @@ const AIChatbot = () => {
       }
       if (micStreamRef.current) {
         micStreamRef.current.getTracks().forEach((tr) => tr.stop());
+      }
+      if (processedStreamRef.current) {
+        processedStreamRef.current.getTracks().forEach((tr) => tr.stop());
+      }
+      if (clarityRafRef.current) {
+        cancelAnimationFrame(clarityRafRef.current);
+      }
+      if (audioCtxRef.current) {
+        audioCtxRef.current.close().catch(() => {});
       }
       if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
@@ -741,6 +765,118 @@ const AIChatbot = () => {
     startLiveVoiceTurn();
   };
 
+  const cleanupNoiseCancellationPipeline = () => {
+    if (clarityRafRef.current) {
+      cancelAnimationFrame(clarityRafRef.current);
+      clarityRafRef.current = null;
+    }
+    if (processedStreamRef.current) {
+      processedStreamRef.current.getTracks().forEach((tr) => tr.stop());
+      processedStreamRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+    setVoiceClarityLevel(0);
+    setNoiseGateActive(false);
+  };
+
+  // 5-stage Web Audio API Noise Cancellation & Voice Clarity DSP chain:
+  // High-pass (rumble/fan cut) -> Low-pass (hiss cut) -> Vocal Presence EQ -> Compressor -> Adaptive Noise Gate
+  const createNoiseCancelledStream = (rawStream) => {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return rawStream;
+
+    try {
+      const ctx = new AudioCtx();
+      audioCtxRef.current = ctx;
+
+      const source = ctx.createMediaStreamSource(rawStream);
+
+      // 1. High-pass filter: cuts low-frequency AC hum, fan rumble, wind & traffic drone
+      const highpass = ctx.createBiquadFilter();
+      highpass.type = 'highpass';
+      highpass.frequency.value = 115;
+      highpass.Q.value = 0.75;
+
+      // 2. Low-pass filter: trims harsh high-frequency static/hiss while keeping crisp speech
+      const lowpass = ctx.createBiquadFilter();
+      lowpass.type = 'lowpass';
+      lowpass.frequency.value = 7000;
+      lowpass.Q.value = 0.7;
+
+      // 3. Speech presence boost: enhances human vocal intelligibility around 2.6 kHz
+      const presence = ctx.createBiquadFilter();
+      presence.type = 'peaking';
+      presence.frequency.value = 2600;
+      presence.Q.value = 1.1;
+      presence.gain.value = 3.5;
+
+      // 4. Dynamics compressor: levels soft and loud voice peaks for clear playback
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.value = -26;
+      compressor.knee.value = 24;
+      compressor.ratio.value = 4;
+      compressor.attack.value = 0.004;
+      compressor.release.value = 0.14;
+
+      // 5. Analyser + Adaptive Noise Gate: suppresses ambient noise floor during silence
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      const gateGain = ctx.createGain();
+      gateGain.gain.value = 1.0;
+
+      const destination = ctx.createMediaStreamDestination();
+
+      source.connect(highpass);
+      highpass.connect(lowpass);
+      lowpass.connect(presence);
+      presence.connect(compressor);
+      compressor.connect(analyser);
+      analyser.connect(gateGain);
+      gateGain.connect(destination);
+
+      processedStreamRef.current = destination.stream;
+
+      const timeData = new Float32Array(analyser.fftSize);
+      const NOISE_FLOOR_RMS = 0.015;
+      let lastUiUpdate = 0;
+
+      const monitorClarity = () => {
+        if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') return;
+        analyser.getFloatTimeDomainData(timeData);
+        let sumSq = 0;
+        for (let idx = 0; idx < timeData.length; idx += 1) {
+          sumSq += timeData[idx] * timeData[idx];
+        }
+        const rms = Math.sqrt(sumSq / timeData.length);
+        const nowTime = ctx.currentTime;
+        const isAmbientNoise = rms < NOISE_FLOOR_RMS;
+
+        if (isAmbientNoise) {
+          gateGain.gain.setTargetAtTime(0.07, nowTime, 0.06);
+        } else {
+          gateGain.gain.setTargetAtTime(1.05, nowTime, 0.012);
+        }
+
+        const perfNow = performance.now();
+        if (perfNow - lastUiUpdate > 85) {
+          lastUiUpdate = perfNow;
+          setNoiseGateActive(isAmbientNoise);
+          setVoiceClarityLevel(Math.min(100, Math.round(rms * 460)));
+        }
+        clarityRafRef.current = requestAnimationFrame(monitorClarity);
+      };
+
+      clarityRafRef.current = requestAnimationFrame(monitorClarity);
+      return destination.stream;
+    } catch {
+      cleanupNoiseCancellationPipeline();
+      return rawStream;
+    }
+  };
+
   const startVoiceMessageRecording = async () => {
     setVoiceError('');
     if (voiceChatModeRef.current) {
@@ -748,6 +884,7 @@ const AIChatbot = () => {
     }
     stopSpeaking();
     stopRecognitionSafe();
+    cleanupNoiseCancellationPipeline();
 
     finalTranscriptRef.current = '';
     interimTranscriptRef.current = '';
@@ -758,11 +895,27 @@ const AIChatbot = () => {
     setInterimTranscript('');
 
     let hasAudioRecorder = false;
+    const useNC = noiseCancellationRef.current;
 
     if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined') {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        micStreamRef.current = stream;
+        const audioConstraints = useNC
+          ? {
+              noiseSuppression: true,
+              echoCancellation: true,
+              autoGainControl: true,
+              channelCount: 1,
+            }
+          : {
+              noiseSuppression: false,
+              echoCancellation: false,
+              autoGainControl: false,
+            };
+
+        const rawStream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
+        micStreamRef.current = rawStream;
+
+        const recordStream = useNC ? createNoiseCancelledStream(rawStream) : rawStream;
 
         let recorderOptions = {};
         if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
@@ -773,7 +926,7 @@ const AIChatbot = () => {
           recorderOptions = { mimeType: 'audio/mp4' };
         }
 
-        const recorder = new MediaRecorder(stream, recorderOptions);
+        const recorder = new MediaRecorder(recordStream, recorderOptions);
         mediaRecorderRef.current = recorder;
 
         recorder.ondataavailable = (ev) => {
@@ -787,6 +940,7 @@ const AIChatbot = () => {
             clearInterval(recordTimerRef.current);
             recordTimerRef.current = null;
           }
+          cleanupNoiseCancellationPipeline();
           if (micStreamRef.current) {
             micStreamRef.current.getTracks().forEach((tr) => tr.stop());
             micStreamRef.current = null;
@@ -815,6 +969,7 @@ const AIChatbot = () => {
             audioUrl,
             audioDuration: durationSec,
             isVoiceMessage: true,
+            noiseCancelled: useNC,
             speakReply: true,
             noTranscript: !spokenText,
           });
@@ -823,6 +978,7 @@ const AIChatbot = () => {
         recorder.start(250);
         hasAudioRecorder = true;
       } catch {
+        cleanupNoiseCancellationPipeline();
         setVoiceError('Microphone permission denied. Please allow mic access in your browser.');
         return;
       }
@@ -939,6 +1095,7 @@ const AIChatbot = () => {
       audioUrl = null,
       audioDuration = null,
       isVoiceMessage = false,
+      noiseCancelled = false,
       speakReply = false,
       fromLiveCall = false,
       noTranscript = false,
@@ -953,6 +1110,7 @@ const AIChatbot = () => {
       ...(audioUrl ? { audioUrl } : {}),
       ...(audioDuration ? { audioDuration } : {}),
       ...(isVoiceMessage ? { isVoiceMessage: true } : {}),
+      ...(noiseCancelled ? { noiseCancelled: true } : {}),
     };
 
     const updatedHistory = [...messagesRef.current, userBubble];
@@ -1097,6 +1255,27 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
                 }}
               >
                 💬 WA
+              </button>
+              <button
+                type="button"
+                onClick={() => setNoiseCancellation((v) => !v)}
+                title={
+                  noiseCancellation
+                    ? 'Noise Cancellation ON — High-Pass, Echo Cut, Vocal Boost & Adaptive Noise Gate active'
+                    : 'Noise Cancellation OFF — Click to enable studio voice clarity'
+                }
+                style={{
+                  background: noiseCancellation ? '#10b981' : 'rgba(255,255,255,0.18)',
+                  border: 'none',
+                  color: '#fff',
+                  borderRadius: '6px',
+                  padding: '4px 6px',
+                  cursor: 'pointer',
+                  fontSize: '11px',
+                  fontWeight: 800,
+                }}
+              >
+                {noiseCancellation ? '✨ NC' : 'NC Off'}
               </button>
               <button
                 type="button"
@@ -1361,7 +1540,9 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
                         justifyContent: 'space-between',
                       }}
                     >
-                      <span>🎙️ Voice Message</span>
+                      <span>
+                        🎙️ Voice Message{msg.noiseCancelled ? ' • ✨ Noise Cancelled' : ''}
+                      </span>
                       {msg.audioDuration ? <span>{formatVoiceTime(msg.audioDuration)}</span> : null}
                     </div>
                     <audio
@@ -1513,8 +1694,8 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#b91c1c', fontWeight: 800, fontSize: '12.5px' }}>
-                  <span>🔴 Recording Voice Message</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#b91c1c', fontWeight: 800, fontSize: '12px' }}>
+                  <span>🔴 Recording</span>
                   <span style={{ fontFamily: 'monospace', background: '#fee2e2', padding: '2px 6px', borderRadius: '4px' }}>
                     {formatVoiceTime(recordSeconds)}
                   </span>
@@ -1552,6 +1733,51 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
                   >
                     ➤ Send Voice
                   </button>
+                </div>
+              </div>
+              {/* Real-Time Noise Cancellation & Voice Clarity Meter */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  background: '#fff',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '6px',
+                  padding: '4px 8px',
+                  fontSize: '11px',
+                }}
+              >
+                <span
+                  style={{
+                    fontWeight: 800,
+                    color: noiseCancellation ? (noiseGateActive ? '#0369a1' : '#047857') : '#64748b',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {noiseCancellation
+                    ? noiseGateActive
+                      ? '🔇 Filtering Noise'
+                      : '✨ Voice Clear'
+                    : 'NC Off'}
+                </span>
+                <div
+                  style={{
+                    flex: 1,
+                    height: '6px',
+                    background: '#e2e8f0',
+                    borderRadius: '999px',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: `${Math.max(4, voiceClarityLevel)}%`,
+                      height: '100%',
+                      background: noiseGateActive ? '#38bdf8' : '#10b981',
+                      transition: 'width 80ms linear',
+                    }}
+                  />
                 </div>
               </div>
               {interimTranscript && (
