@@ -176,6 +176,46 @@ function ReportIssue() {
     if (!civicConfidence) setCivicConfidence(92);
   };
 
+  // Handle Direct Mobile/Native Camera Capture (<input capture="environment">)
+  const handleDirectCameraCapture = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    stopCamera();
+    setUserEditedText(false);
+    lastAnalyzedFileRef.current = null;
+    refinedWithModelRef.current = false;
+    setSubmittedReceipt(null);
+    setError('');
+    setSuccess('');
+    setAiResult(null);
+    setContentCheckResult(null);
+    setGoogleCheckResult(null);
+    setPhotoSource('live_camera');
+    setCapturedAt(new Date().toISOString());
+
+    setFormData((prev) => ({ ...prev, image: file }));
+
+    try {
+      const url = URL.createObjectURL(file);
+      setPreviewSrc(url);
+      setAiStatusMessage('📱 Direct camera photo captured — running AI classification & verification...');
+
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === 'string' && reader.result.length < 1_500_000) {
+          setImageDataUrl(reader.result);
+        } else {
+          setImageDataUrl(null);
+        }
+      };
+      reader.readAsDataURL(file);
+    } catch {
+      setPreviewSrc(null);
+    }
+    e.target.value = '';
+  };
+
   // Handle Gallery photo selection (still strictly checked for AI-generated / stock images!)
   const handleGalleryUpload = (e) => {
     const file = e.target.files[0];
@@ -1202,6 +1242,14 @@ function ReportIssue() {
                 id="galleryFileInput"
                 style={{ display: 'none' }}
               />
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handleDirectCameraCapture}
+                id="directCameraInput"
+                style={{ display: 'none' }}
+              />
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
                 {!cameraActive && (
                   <>
@@ -1221,6 +1269,22 @@ function ReportIssue() {
                       }}
                     >
                       {previewSrc && photoSource === 'live_camera' ? '🔁 Retake Live Photo' : t('cs2.report.liveCameraBtn')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => document.getElementById('directCameraInput').click()}
+                      style={{
+                        padding: '11px 16px',
+                        borderRadius: '8px',
+                        border: '2px solid #059669',
+                        background: '#ecfdf5',
+                        color: '#065f46',
+                        fontWeight: 700,
+                        fontSize: '14px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      📱 Device Camera Shot
                     </button>
                     <button
                       type="button"

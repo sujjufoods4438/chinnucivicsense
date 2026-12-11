@@ -1,29 +1,55 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GoogleGenerativeAI } from '@google/generative-ai';
-import { SUPPORTED_LANGUAGES } from '../i18n/cs2Translations';
+import { SUPPORTED_LANGUAGES, getSpeechLocale } from '../i18n/cs2Translations';
 import {
   mergeWithLocalIssues,
   getCityBenchmarkIssues,
   getCategoryMeta,
   getMergedLeaderboard,
+  saveSubmittedIssueRecord,
 } from '../utils/civicStore';
-import { getCommunityIoT } from '../utils/civic20Store';
+import {
+  detectAIImage,
+  classifyCivicContent,
+  estimateCivicMetrics,
+  computeEvidenceSHA256,
+  generateCivicReportContent,
+} from '../utils/aiImageDetector';
+import { getCommunityIoT, speakAloud } from '../utils/civic20Store';
 
 const LOCAL_KEY_STORAGE = 'civicsense_gemini_api_key';
 
 const QUICK_PROMPTS = [
-  'How do I report garbage?',
+  'Hi, how are you today?',
+  'Tell me a joke 😄',
   'Check my tokens & status',
   'Show IoT bin & drain alerts',
-  'How to earn leaderboard points?',
-  'Show all 50 CivicSense 2.0 features',
+  'Motivate me today!',
 ];
 
-function buildSmartLocalReply(query) {
-  const q = query.toLowerCase();
-  const issues = mergeWithLocalIssues(getCityBenchmarkIssues());
-  const iot = getCommunityIoT();
+const JOKES = [
+  'Why did the pothole go to therapy? Because it felt too deep and empty inside! 😄',
+  'Why did the smart trash bin get promoted? Because it always knew when it was full of good ideas! 🗑️',
+  'Why do programmers love dark mode? Because light attracts bugs! 💻',
+  'What did one streetlight say to the other? "You really brighten up my night!" 💡',
+  'Why was the math book sad? Because it had too many problems — good thing CivicSense solves civic ones! 📊',
+];
+
+const QUOTES = [
+  'Small daily actions build extraordinary cities — one reported issue, one clean street at a time! 🌟',
+  'Be the change you wish to see in your neighborhood. Every voice counts! 💪',
+  'Consistency beats perfection. Keep moving forward today! 🚀',
+  'Great teams and clean cities are built by people who care enough to take the first step. 🌍',
+];
+
+function pickRandom(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function buildHumanAndCivicReply(query, langCode = 'en', history = []) {
+  const raw = query.trim();
+  const q = raw.toLowerCase();
   const currentUser = (() => {
     try {
       return JSON.parse(localStorage.getItem('user') || '{}');
@@ -31,13 +57,101 @@ function buildSmartLocalReply(query) {
       return {};
     }
   })();
+  const firstName = currentUser.name ? currentUser.name.split(' ')[0] : 'friend';
+  const hour = new Date().getHours();
+  const timeGreeting =
+    hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
-  if (/\b(hi|hello|hey|namaste|namaskaram)\b/.test(q)) {
-    return `Hello${currentUser.name ? ` ${currentUser.name}` : ''}! I'm CivicBot 2.0. I can help you report civic issues, check your raised tokens, inspect IoT bin/drain alerts, or guide you through all 50 CivicSense AI 2.0 features. What would you like to do?`;
+  // ── 1. MULTILINGUAL DAILY HUMAN CONVERSATION ──
+  if (/(ela unnav|bagunnava|namaskaram|baunnava|em chestunnav)/i.test(q)) {
+    return `నమస్కారం ${firstName}! నేను చాలా బాగున్నాను 😊 మీరు ఎలా ఉన్నారు? ఇక్కడే నాతో మాట్లాడండి లేదా 📷 కెమెరా / 🖼️ గ్యాలరీ ద్వారా అసలు ఫోటో పంపి సమస్యను గుర్తించండి!`;
+  }
+  if (/(kaise ho|kya hal|kya haal|namaste|kya kar rahe|shukriya|dhanyavaad)/i.test(q)) {
+    if (/(shukriya|dhanyavaad)/i.test(q)) {
+      return `आपका बहुत-बहुत स्वागत है ${firstName}! 😊 कभी भी बात करने या फ़ोटो भेजने के लिए मैं यहाँ हूँ।`;
+    }
+    return `नमस्ते ${firstName}! मैं बिल्कुल ठीक हूँ 😊 आप कैसे हैं? आज आपका दिन कैसा चल रहा है? आप यहीं से 📷 कैमरा या 🖼️ गैलरी की असली फ़ोटो भी भेज सकते हैं!`;
+  }
+  if (/(vanakkam|eppadi iruk|nandri)/i.test(q)) {
+    return `வணக்கம் ${firstName}! நான் நலமாக உள்ளேன் 😊 நீங்கள் எப்படி இருக்கிறீர்கள்? என்னுடன் பேசலாம் அல்லது 📷 / 🖼️ மூலம் அசல் புகைப்படம் அனுப்பலாம்!`;
+  }
+  if (/(hola|como estas|gracias|buenos dias)/i.test(q)) {
+    return `¡Hola ${firstName}! Estoy muy bien, gracias 😊 ¿Cómo va tu día? ¡Charlemos o envíame una foto real con 📷 / 🖼️!`;
   }
 
-  if (q.includes('garbage') || q.includes('trash') || q.includes('waste') || q.includes('pothole') || q.includes('water') || q.includes('streetlight') || q.includes('report')) {
-    return `To report an issue: open Report Issue (/report-issue), click "Start Live Camera" or upload an original camera photo (AI-generated images are automatically blocked). CivicSense 2.0 will auto-detect the exact category (Garbage, Pothole, Water Leak, Streetlight, etc.), estimate size/fill level, generate a SHA-256 hash, raise a unique Token ID, and award +25 Leaderboard points!`;
+  // ── 2. ENGLISH DAILY HUMAN CONVERSATION ──
+  if (/^(good\s*morning|gm)\b/.test(q)) {
+    return `Good morning, ${firstName}! ☀️ Hope you're having a fresh and energetic start to your day. What's on your plan today?`;
+  }
+  if (/^(good\s*afternoon|ga)\b/.test(q)) {
+    return `Good afternoon, ${firstName}! 🌤️ How is your day going so far? Have you had lunch yet?`;
+  }
+  if (/^(good\s*evening|ge)\b/.test(q)) {
+    return `Good evening, ${firstName}! 🌆 Hope you had a great day. Want to chat, hear a joke, or send a photo from your camera/gallery?`;
+  }
+  if (/^(good\s*night|gn)\b/.test(q)) {
+    return `Good night, ${firstName}! 🌙 Get plenty of rest and recharge for an awesome tomorrow. Sweet dreams!`;
+  }
+  if (/^(hi|hello|hey|hii|heyy|yo|sup|what's up|whats up)\b/.test(q) && q.length < 32) {
+    return `${timeGreeting}, ${firstName}! 😊 Great to talk with you! How are you doing today? You can chat with me about anything or share a real photo using 📷 Camera or 🖼️ Gallery below!`;
+  }
+  if (/(how are you|how r u|how's it going|hows it going|how do you do|you doing)/i.test(q)) {
+    return `I'm doing great, thank you for asking, ${firstName}! 😊 Always energized and happy to chat with you. How's your day going — busy or relaxed?`;
+  }
+  if (/(i am fine|i'm fine|im fine|i am good|i'm good|im good|doing great|all good|doing well|great)/i.test(q) && q.length < 40) {
+    return `That's awesome to hear, ${firstName}! 😄 Glad things are going well. Anything fun happening today?`;
+  }
+  if (/(tired|stressed|sad|bored|exhausted|bad day|lonely|upset|anxious)/i.test(q)) {
+    return `I hear you, ${firstName} — tough days happen to all of us. 💙 Take a deep breath, drink some water, and take a 5-minute break. Want a quick joke or quote to cheer you up?`;
+  }
+  if (/(what are you doing|whatcha doing|what r u doing)/i.test(q)) {
+    return `Just hanging out here chatting with you and keeping an eye on our smart city sensors, ${firstName}! 😄 What are you up to?`;
+  }
+  if (/(who are you|what is your name|your name|who made you|who created you)/i.test(q)) {
+    return `I'm CivicBot 2.0 — your friendly daily chat & smart city AI built by Sujju Software Solutions! 🤖 I love everyday conversations and verifying real camera/gallery civic photos.`;
+  }
+  if (/(tell me a joke|joke|make me laugh|funny)/i.test(q)) {
+    return pickRandom(JOKES);
+  }
+  if (/(motivat|quote|inspire|advice|tip for today)/i.test(q)) {
+    return `Here's a thought for today: "${pickRandom(QUOTES)}"`;
+  }
+  if (/(what time|current time|time now)/i.test(q)) {
+    return `Right now it's ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })} ⏰. Make the most of your day!`;
+  }
+  if (/(what date|today's date|todays date|what day is it)/i.test(q)) {
+    return `Today is ${new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} 📅!`;
+  }
+  if (/(thank you|thanks|thx|tysm|appreciate)/i.test(q)) {
+    return `You're most welcome, ${firstName}! 😊 Always happy to help — anytime you want to chat, I'm right here!`;
+  }
+  if (/^(bye|goodbye|see you|cya|take care|ttyl)\b/i.test(q)) {
+    return `Take care, ${firstName}! 👋 Have a wonderful rest of your day — come back and chat anytime!`;
+  }
+  if (/(awesome|nice|cool|wow|super|great job|love you|good job)/i.test(q) && q.length < 35) {
+    return `Aww, thank you ${firstName}! 😄 You made my circuits smile! What should we talk about next?`;
+  }
+
+  // Simple arithmetic helper
+  const mathMatch = raw.match(/^\s*(\d+(?:\.\d+)?)\s*([+\-*/x])\s*(\d+(?:\.\d+)?)\s*\??\s*$/i);
+  if (mathMatch) {
+    const a = parseFloat(mathMatch[1]);
+    const op = mathMatch[2].toLowerCase();
+    const b = parseFloat(mathMatch[3]);
+    let ans = 0;
+    if (op === '+') ans = a + b;
+    else if (op === '-') ans = a - b;
+    else if (op === '*' || op === 'x') ans = a * b;
+    else if (op === '/') ans = b !== 0 ? Number((a / b).toFixed(4)) : 'undefined';
+    return `Easy math! ${a} ${op} ${b} = ${ans} 🧮`;
+  }
+
+  // ── 3. LIVE CIVICSENSE AI 2.0 INTELLIGENCE ──
+  const issues = mergeWithLocalIssues(getCityBenchmarkIssues());
+  const iot = getCommunityIoT();
+
+  if (q.includes('camera') || q.includes('gallery') || q.includes('photo') || q.includes('image') || q.includes('garbage') || q.includes('pothole') || q.includes('report')) {
+    return `You can send a real photo RIGHT HERE in this chat! Tap 📷 (Live Camera) or 🖼️ (Gallery Photo) at the bottom of the chat box — I'll verify it's a real photo (blocking AI-generated images), identify the exact issue, and let you raise a Token ID in 1 tap!`;
   }
 
   if (q.includes('token') || q.includes('track') || q.includes('status') || q.includes('my issue') || q.includes('complaint')) {
@@ -45,16 +159,16 @@ function buildSmartLocalReply(query) {
     const open = issues.length - resolved;
     const latest = issues[0];
     const cat = latest ? getCategoryMeta(latest.issueType) : null;
-    return `Live Token Summary: ${issues.length} total tokens (${resolved} resolved, ${open} active). Latest token: ${latest?.tokenId || 'N/A'} (${cat ? `${cat.icon} ${cat.label}` : 'Civic Issue'} — ${latest?.status || 'reported'}). You can track any token publicly at /track or download its PDF receipt from your Dashboard!`;
+    return `Live Token Summary: ${issues.length} total tokens (${resolved} resolved, ${open} active). Latest token: ${latest?.tokenId || 'N/A'} (${cat ? `${cat.icon} ${cat.label}` : 'Civic Issue'} — ${latest?.status || 'reported'}).`;
   }
 
-  if (q.includes('iot') || q.includes('bin') || q.includes('drain') || q.includes('sensor') || q.includes('flood') || q.includes('esp32')) {
+  if (q.includes('iot') || q.includes('bin') || q.includes('drain') || q.includes('sensor') || q.includes('flood')) {
     const binAlerts = iot.smartBins.filter((b) => b.fillLevel >= 80);
     const drainAlerts = iot.drainSensors.filter((d) => d.waterLevelCm >= d.thresholdCm);
-    return `Live Smart City IoT Telemetry: ${iot.smartBins.length} Smart Bins online (${binAlerts.length} overflow alert: ${binAlerts.map((b) => `${b.id} at ${b.fillLevel}%`).join(', ') || 'None'}), ${iot.drainSensors.length} Drain Sensors (${drainAlerts.length} flood warning: ${drainAlerts.map((d) => `${d.id} at ${d.waterLevelCm}cm`).join(', ') || 'None'}), and ${iot.cameraNodes.length} ESP32-S3 Edge Camera Nodes active. Open the Digital Twin & IoT tab to auto-raise tokens!`;
+    return `Smart City IoT: ${iot.smartBins.length} Smart Bins (${binAlerts.length} overflow: ${binAlerts.map((b) => `${b.id} ${b.fillLevel}%`).join(', ') || 'None'}), ${iot.drainSensors.length} Drain Sensors (${drainAlerts.length} flood alert: ${drainAlerts.map((d) => `${d.id} ${d.waterLevelCm}cm`).join(', ') || 'None'}).`;
   }
 
-  if (q.includes('leaderboard') || q.includes('point') || q.includes('rank') || q.includes('badge')) {
+  if (q.includes('leaderboard') || q.includes('point') || q.includes('rank')) {
     const board = getMergedLeaderboard([], currentUser);
     const myIdx = board.findIndex(
       (u) =>
@@ -63,33 +177,35 @@ function buildSmartLocalReply(query) {
     );
     const me = myIdx >= 0 ? board[myIdx] : null;
     return me
-      ? `You are currently Rank #${myIdx + 1} on the Civic Leaderboard with ${me.points || 0} points (${me.reportsCount || 0} raised tokens). Every verified report earns +25 points and unlocks badges like First Reporter, Civic Hero, and Eco Warrior!`
-      : `Every verified civic report raises a Token ID and awards +25 Leaderboard points! Visit /leaderboard to enter your Citizen ID, check your rank, and see badges.`;
+      ? `You're Rank #${myIdx + 1} with ${me.points || 0} points (${me.reportsCount || 0} tokens raised) 🏆!`
+      : `Every verified civic report raises a Token ID and awards +25 Leaderboard points 🏆!`;
   }
 
-  if (q.includes('analytic') || q.includes('power bi') || q.includes('chart') || q.includes('plot')) {
-    return `Open Power BI Data Analytics (/analytics) for interactive slicers (Date, Category, Status, Priority), 6 KPI scorecards, Stacked/Grouped Bar Plots, Multi-Series Line Plots, Statistical Box & Whisker Plots, Donut breakdown, GIS Hotspot Map, and CSV/PDF export!`;
+  const prevUserMsgs = history.filter((m) => m.sender === 'user').length;
+  if (langCode === 'te') {
+    return `ఆసక్తికరంగా ఉంది ${firstName}! 😊 "${raw}" గురించి మరింత చెప్పండి — లేదా 📷 కెమెరా / 🖼️ గ్యాలరీ ఫోటో పంపండి!`;
   }
-
-  if (q.includes('50') || q.includes('2.0') || q.includes('feature') || q.includes('digital twin')) {
-    return `All 50 CivicSense AI 2.0 features + 6 Core Innovations (Digital Twin, Predictive Failure, Duplicate Intelligence, Flood Risk, Resolution Verification AI, & AI Budget Optimizer) are live inside your Dashboard's "All 50 Features (2.0)" tab and at /civicsense-2 — click "Run All 50 Features Now" to test every feature live!`;
+  if (langCode === 'hi') {
+    return `दिलचस्प बात है ${firstName}! 😊 "${raw}" के बारे में थोड़ा और बताइए — या 📷 कैमरा / 🖼️ गैलरी से असली फ़ोटो भेजें!`;
   }
-
-  if (q.includes('api') || q.includes('key') || q.includes('gemini')) {
-    return `To enable live Google Gemini responses: 1) Get a free key at aistudio.google.com/apikey, 2) Click the 🔑 icon at the top of this chat window, and paste your key (or add REACT_APP_GEMINI_API_KEY in Frontend/.env & Netlify Environment Variables). Until then, CivicBot 2.0 Smart Local AI answers all your CivicSense questions automatically!`;
-  }
-
-  if (q.includes('emergency') || q.includes('urgent') || q.includes('help')) {
-    return `For urgent municipal hazards (live fallen wires, deep open drains, major pipe bursts), check "Mark as Emergency" (Critical priority) on /report-issue for immediate SLA escalation, or contact emergency municipal services.`;
-  }
-
-  return `I'm CivicBot 2.0 (Smart Assistant Mode). Ask me about reporting issues, tracking tokens, Power BI analytics, leaderboard points, smart city IoT alerts, or all 50 CivicSense 2.0 features — or click the 🔑 icon above to connect your free Google Gemini API key for open-ended AI chat!`;
+  return prevUserMsgs % 2 === 0
+    ? `That's really interesting, ${firstName}! 😊 Tell me more about "${raw}" — or snap a real photo with 📷 / 🖼️ right below, ask for a joke, or check your CivicSense tokens!`
+    : `Got it, ${firstName}! I enjoy chatting with you. You can keep talking about your day, share a real camera/gallery photo below, or tap 🔑 Key above for live Gemini AI! 💬`;
 }
 
 const AIChatbot = () => {
   const { t, i18n } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const [showKeyConfig, setShowKeyConfig] = useState(false);
+  const [voiceListening, setVoiceListening] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(false);
+
+  // In-chat Live Camera state
+  const [chatCamOpen, setChatCamOpen] = useState(false);
+  const [chatCamError, setChatCamError] = useState('');
+  const chatVideoRef = useRef(null);
+  const chatStreamRef = useRef(null);
+
   const [savedKey, setSavedKey] = useState(
     () => localStorage.getItem(LOCAL_KEY_STORAGE) || process.env.REACT_APP_GEMINI_API_KEY || ''
   );
@@ -108,6 +224,22 @@ const AIChatbot = () => {
         : prev
     );
   }, [i18n.language, t]);
+
+  useEffect(() => {
+    if (chatCamOpen && chatVideoRef.current && chatStreamRef.current) {
+      chatVideoRef.current.srcObject = chatStreamRef.current;
+      chatVideoRef.current.play().catch(() => {});
+    }
+  }, [chatCamOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (chatStreamRef.current) {
+        chatStreamRef.current.getTracks().forEach((tr) => tr.stop());
+      }
+    };
+  }, []);
+
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef(null);
@@ -116,7 +248,163 @@ const AIChatbot = () => {
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  }, [messages, chatCamOpen]);
+
+  const stopChatCamera = () => {
+    if (chatStreamRef.current) {
+      chatStreamRef.current.getTracks().forEach((tr) => tr.stop());
+      chatStreamRef.current = null;
+    }
+    if (chatVideoRef.current) {
+      chatVideoRef.current.srcObject = null;
+    }
+    setChatCamOpen(false);
+  };
+
+  const startChatCamera = async () => {
+    setChatCamError('');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      document.getElementById('chatDirectCamInput')?.click();
+      return;
+    }
+    try {
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false,
+        });
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
+      chatStreamRef.current = stream;
+      setChatCamOpen(true);
+    } catch {
+      setChatCamError('Camera permission denied — opening device camera/gallery picker instead.');
+      document.getElementById('chatDirectCamInput')?.click();
+    }
+  };
+
+  // Analyze any real camera or gallery photo directly inside CivicBot 2.0
+  const analyzeChatPhoto = async (file, dataUrl, isLiveCamera) => {
+    setMessages((prev) => [
+      ...prev,
+      {
+        sender: 'user',
+        text: isLiveCamera ? '📷 Captured live real-time photo' : `🖼️ Shared gallery photo (${file.name})`,
+        image: dataUrl,
+      },
+    ]);
+    setIsLoading(true);
+
+    try {
+      const img = new Image();
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+        img.src = dataUrl;
+      });
+
+      const detection = await detectAIImage(img, file, null, { isLiveCamera });
+      if (!detection.isReal || detection.googleCheck?.isGoogleImage) {
+        deliverBotReply(
+          `🚫 I couldn't verify this as a real camera photo: ${detection.reason}. Please capture a live shot with 📷 or choose an original camera photo (JPEG with EXIF) from 🖼️ Gallery!`
+        );
+        setIsLoading(false);
+        return;
+      }
+
+      const content = await classifyCivicContent([], file, img);
+      const cat = getCategoryMeta(content.civicType);
+      const metric = estimateCivicMetrics(cat.key, img);
+      const sha256 = await computeEvidenceSHA256(file);
+      const generated = generateCivicReportContent(cat.key, { confidence: content.civicScore });
+
+      const replyText = `✅ Real ${isLiveCamera ? 'live camera' : 'gallery'} photo verified! I detected ${cat.icon} ${cat.label} (${content.civicScore}% match)${metric ? ` • ${metric.label}: ${metric.value}` : ''}. SHA-256: ${sha256.slice(0, 12)}… Would you like me to raise a civic token right now?`;
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          sender: 'bot',
+          text: replyText,
+          actionReport: {
+            issueType: cat.key,
+            title: generated.title,
+            description: generated.description,
+            imagePreview: dataUrl.length < 1_400_000 ? dataUrl : null,
+          },
+        },
+      ]);
+      if (autoSpeak) speakAloud(replyText, getSpeechLocale(i18n.language));
+    } catch {
+      deliverBotReply('I received your photo, but had trouble reading it. Try capturing another clear real-time shot with 📷!');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const captureChatPhoto = async () => {
+    const video = chatVideoRef.current;
+    if (!video || !video.videoWidth) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth || 640;
+    canvas.height = video.videoHeight || 480;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    const now = new Date();
+    ctx.fillStyle = 'rgba(15,23,42,0.72)';
+    ctx.fillRect(8, canvas.height - 28, Math.min(canvas.width - 16, 280), 22);
+    ctx.fillStyle = '#34d399';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText(`CIVICBOT LIVE • ${now.toLocaleTimeString('en-IN')}`, 14, canvas.height - 13);
+
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+    const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.88));
+    const file = new File([blob], `chat_live_${now.getTime()}.jpg`, { type: 'image/jpeg' });
+    stopChatCamera();
+    await analyzeChatPhoto(file, dataUrl, true);
+  };
+
+  const handleChatFilePick = (e, isLiveCam = false) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === 'string') {
+        analyzeChatPhoto(file, reader.result, isLiveCam);
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleRaiseTokenFromChat = (actionReport, msgIndex) => {
+    const user = (() => {
+      try {
+        return JSON.parse(localStorage.getItem('user') || '{}');
+      } catch {
+        return {};
+      }
+    })();
+    const rec = saveSubmittedIssueRecord({
+      issueType: actionReport.issueType,
+      title: actionReport.title,
+      description: actionReport.description,
+      location: { streetName: 'Chat Reported Location', area: 'City Center', city: 'Vijayawada' },
+      priority: 'high',
+      imagePreview: actionReport.imagePreview,
+      user,
+    });
+    setMessages((prev) =>
+      prev
+        .map((m, idx) => (idx === msgIndex ? { ...m, raisedTokenId: rec.tokenId } : m))
+        .concat({
+          sender: 'bot',
+          text: `🎫 Done! Token ${rec.tokenId} raised for ${getCategoryMeta(actionReport.issueType).label} (+25 Leaderboard points) and synced to your Dashboard & Community Feed!`,
+        })
+    );
+  };
 
   const handleSaveApiKey = (e) => {
     e.preventDefault();
@@ -127,7 +415,7 @@ const AIChatbot = () => {
       setShowKeyConfig(false);
       setMessages((prev) => [
         ...prev,
-        { text: 'Switched to CivicBot 2.0 Built-in Smart Engine (no API key needed).', sender: 'bot' },
+        { text: 'Switched to CivicBot 2.0 Built-in Daily Chat & Smart Engine (no API key needed).', sender: 'bot' },
       ]);
       return;
     }
@@ -137,15 +425,51 @@ const AIChatbot = () => {
     setShowKeyConfig(false);
     setMessages((prev) => [
       ...prev,
-      { text: '✅ Gemini API key saved locally! Live Google Gemini AI mode is now active.', sender: 'bot' },
+      { text: '✅ Gemini API key saved! Full live Google Gemini human conversation mode is active.', sender: 'bot' },
     ]);
+  };
+
+  const handleVoiceSpeak = () => {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setMessages((prev) => [
+        ...prev,
+        { text: 'Voice input requires Chrome or Edge. You can type your message below!', sender: 'bot' },
+      ]);
+      return;
+    }
+    try {
+      const rec = new SpeechRec();
+      rec.lang = getSpeechLocale(i18n.language);
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      setVoiceListening(true);
+      rec.onresult = (event) => {
+        const spoken = event.results?.[0]?.[0]?.transcript || '';
+        setVoiceListening(false);
+        if (spoken.trim()) handleSend(spoken.trim());
+      };
+      rec.onerror = () => setVoiceListening(false);
+      rec.onend = () => setVoiceListening(false);
+      rec.start();
+    } catch {
+      setVoiceListening(false);
+    }
+  };
+
+  const deliverBotReply = (replyText) => {
+    setMessages((prev) => [...prev, { text: replyText, sender: 'bot' }]);
+    if (autoSpeak) {
+      speakAloud(replyText, getSpeechLocale(i18n.language));
+    }
   };
 
   const handleSend = async (overrideText = null) => {
     const userMsg = (overrideText !== null ? overrideText : input).trim();
     if (!userMsg) return;
 
-    setMessages((prev) => [...prev, { text: userMsg, sender: 'user' }]);
+    const updatedHistory = [...messages, { text: userMsg, sender: 'user' }];
+    setMessages(updatedHistory);
     if (overrideText === null) setInput('');
     setIsLoading(true);
 
@@ -154,11 +478,17 @@ const AIChatbot = () => {
         const genAI = new GoogleGenerativeAI(savedKey.trim());
         const activeLangName =
           SUPPORTED_LANGUAGES.find((l) => l.code === i18n.language)?.name || 'English';
-        const prompt = `You are CivicBot 2.0, an enthusiastic and helpful multilingual AI assistant for CivicSense AI 2.0 (by Sujju Software Solutions).
-CivicSense AI 2.0 supports 7 languages (English, Telugu, Hindi, Tamil, Kannada, Marathi, Spanish) and lets citizens report civic issues (garbage, potholes, water leaks, streetlights, open drains) using real-time camera or verified EXIF gallery photos, raises unique Token IDs, syncs with Community Feed & Leaderboard (+25 pts), includes Power BI Analytics (Bar, Line, Box plots), and 50 smart-city features (Digital Twin, IoT Smart Bins, Drain Sensors, SHA-256 Evidence Hashing, Offline Reporting).
-The user's active UI language is ${activeLangName}. Always respond in ${activeLangName} unless the user explicitly writes in another language.
-The user says: "${userMsg}".
-Respond concisely, accurately, and helpfully in plain text (no markdown).`;
+        const recentContext = updatedHistory
+          .slice(-6)
+          .map((m) => `${m.sender === 'user' ? 'User' : 'CivicBot'}: ${m.text}`)
+          .join('\n');
+
+        const prompt = `You are CivicBot 2.0, a warm, friendly, natural human-conversation AI companion AND smart city assistant for CivicSense AI 2.0 (by Sujju Software Solutions).
+Chat naturally like a helpful friend for everyday daily human conversations (greetings, feelings, advice, jokes, study/work questions, life chats), AND help with CivicSense AI 2.0 features (in-chat camera/gallery real photo verification, Token IDs, Community Feed, Leaderboard, Power BI Analytics, 50 features, Digital Twin, IoT sensors).
+The user's active UI language is ${activeLangName}. Respond in ${activeLangName} unless the user writes in another language.
+Recent conversation:
+${recentContext}
+Respond warmly, naturally, and concisely in plain text (no markdown).`;
 
         const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
         for (const modelName of modelsToTry) {
@@ -167,21 +497,20 @@ Respond concisely, accurately, and helpfully in plain text (no markdown).`;
             const result = await model.generateContent(prompt);
             const reply = result.response.text();
             if (reply) {
-              setMessages((prev) => [...prev, { text: reply, sender: 'bot' }]);
+              deliverBotReply(reply);
               setIsLoading(false);
               return;
             }
           } catch {
-            // Try next model or fall back cleanly to built-in CivicBot 2.0 engine
+            // Try next model or fall back to built-in engine
           }
         }
       }
 
-      // Smart Built-in CivicSense 2.0 Engine (always responds reliably with live app data!)
-      const localReply = buildSmartLocalReply(userMsg);
-      setMessages((prev) => [...prev, { text: localReply, sender: 'bot' }]);
+      const localReply = buildHumanAndCivicReply(userMsg, i18n.language, updatedHistory);
+      deliverBotReply(localReply);
     } catch {
-      setMessages((prev) => [...prev, { text: buildSmartLocalReply(userMsg), sender: 'bot' }]);
+      deliverBotReply(buildHumanAndCivicReply(userMsg, i18n.language, updatedHistory));
     } finally {
       setIsLoading(false);
     }
@@ -189,11 +518,29 @@ Respond concisely, accurately, and helpfully in plain text (no markdown).`;
 
   return (
     <div style={{ position: 'fixed', bottom: '20px', right: '20px', zIndex: 1000 }}>
+      {/* Hidden inputs for in-chat Gallery & Direct Device Camera */}
+      <input
+        id="chatGalleryInput"
+        type="file"
+        accept="image/*"
+        style={{ display: 'none' }}
+        onChange={(e) => handleChatFilePick(e, false)}
+      />
+      <input
+        id="chatDirectCamInput"
+        type="file"
+        accept="image/*"
+        capture="environment"
+        style={{ display: 'none' }}
+        onChange={(e) => handleChatFilePick(e, true)}
+      />
+
       {isOpen ? (
         <div
           style={{
-            width: '340px',
-            height: '470px',
+            width: '370px',
+            maxWidth: '94vw',
+            height: '520px',
             background: '#fff',
             borderRadius: '14px',
             boxShadow: '0 10px 30px rgba(15,23,42,0.28)',
@@ -215,12 +562,28 @@ Respond concisely, accurately, and helpfully in plain text (no markdown).`;
             }}
           >
             <div>
-              <div style={{ fontSize: '14px' }}>🤖 CivicBot 2.0</div>
+              <div style={{ fontSize: '14px' }}>🤖 CivicBot 2.0 • Daily Chat & Camera</div>
               <div style={{ fontSize: '10.5px', opacity: 0.9, fontWeight: 500 }}>
-                {hasValidGeminiKey ? '🟢 Gemini Live AI Connected' : '⚡ Smart CivicSense AI Active'}
+                {hasValidGeminiKey ? '🟢 Gemini Live Human Chat' : '💬 Daily Chat • 📷 Real Photo AI'}
               </div>
             </div>
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+              <button
+                type="button"
+                onClick={() => setAutoSpeak((v) => !v)}
+                title="Toggle Auto Voice Replies"
+                style={{
+                  background: autoSpeak ? '#10b981' : 'rgba(255,255,255,0.18)',
+                  border: 'none',
+                  color: '#fff',
+                  borderRadius: '6px',
+                  padding: '4px 7px',
+                  cursor: 'pointer',
+                  fontSize: '12px',
+                }}
+              >
+                {autoSpeak ? '🔊' : '🔇'}
+              </button>
               <button
                 type="button"
                 onClick={() => setShowKeyConfig((v) => !v)}
@@ -240,7 +603,10 @@ Respond concisely, accurately, and helpfully in plain text (no markdown).`;
               </button>
               <button
                 type="button"
-                onClick={() => setIsOpen(false)}
+                onClick={() => {
+                  stopChatCamera();
+                  setIsOpen(false);
+                }}
                 style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', fontSize: '16px' }}
               >
                 ✖
@@ -284,6 +650,41 @@ Respond concisely, accurately, and helpfully in plain text (no markdown).`;
             </form>
           )}
 
+          {/* In-Chat Live Camera Viewfinder */}
+          {chatCamOpen && (
+            <div style={{ padding: '8px', background: '#0f172a', borderBottom: '1px solid #334155' }}>
+              <video
+                ref={chatVideoRef}
+                autoPlay
+                playsInline
+                muted
+                style={{ width: '100%', height: '165px', objectFit: 'cover', borderRadius: '8px', background: '#000', display: 'block' }}
+              />
+              <div style={{ display: 'flex', gap: '6px', marginTop: '6px' }}>
+                <button
+                  type="button"
+                  onClick={captureChatPhoto}
+                  style={{ flex: 1, padding: '7px', borderRadius: '6px', border: 'none', background: '#10b981', color: '#fff', fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}
+                >
+                  📸 Capture Real-Time Photo
+                </button>
+                <button
+                  type="button"
+                  onClick={stopChatCamera}
+                  style={{ padding: '7px 12px', borderRadius: '6px', border: 'none', background: '#475569', color: '#fff', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
+          {chatCamError && (
+            <div style={{ padding: '6px 10px', background: '#fef2f2', color: '#991b1b', fontSize: '11.5px' }}>
+              {chatCamError}
+            </div>
+          )}
+
           <div
             style={{
               flex: 1,
@@ -304,19 +705,50 @@ Respond concisely, accurately, and helpfully in plain text (no markdown).`;
                   color: msg.sender === 'user' ? '#fff' : '#0f172a',
                   padding: '9px 12px',
                   borderRadius: '10px',
-                  maxWidth: '85%',
+                  maxWidth: '86%',
                   fontSize: '13px',
                   lineHeight: 1.45,
                 }}
               >
-                {msg.text}
+                {msg.image && (
+                  <img
+                    src={msg.image}
+                    alt="Shared in chat"
+                    style={{ width: '100%', maxHeight: '150px', objectFit: 'cover', borderRadius: '8px', marginBottom: '6px', display: 'block' }}
+                  />
+                )}
+                <div>{msg.text}</div>
+                {msg.actionReport && !msg.raisedTokenId && (
+                  <button
+                    type="button"
+                    onClick={() => handleRaiseTokenFromChat(msg.actionReport, i)}
+                    style={{
+                      marginTop: '8px',
+                      width: '100%',
+                      padding: '7px 10px',
+                      borderRadius: '7px',
+                      border: 'none',
+                      background: '#10b981',
+                      color: '#fff',
+                      fontWeight: 800,
+                      fontSize: '12px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    🎫 Raise Civic Token Now (+25 pts)
+                  </button>
+                )}
+                {msg.raisedTokenId && (
+                  <div style={{ marginTop: '6px', fontSize: '11.5px', fontWeight: 800, color: '#065f46' }}>
+                    ✅ Token Raised: {msg.raisedTokenId}
+                  </div>
+                )}
               </div>
             ))}
             {isLoading && <div style={{ alignSelf: 'flex-start', color: '#64748b', fontSize: '12px' }}>CivicBot is thinking...</div>}
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Quick Action Suggestion Chips */}
           <div style={{ padding: '6px 8px', background: '#f1f5f9', borderTop: '1px solid #e2e8f0', display: 'flex', gap: '5px', overflowX: 'auto' }}>
             {QUICK_PROMPTS.map((qp) => (
               <button
@@ -340,20 +772,52 @@ Respond concisely, accurately, and helpfully in plain text (no markdown).`;
             ))}
           </div>
 
-          <div style={{ padding: '10px', borderTop: '1px solid #e2e8f0', display: 'flex', gap: '8px', background: '#fff' }}>
+          <div style={{ padding: '8px', borderTop: '1px solid #e2e8f0', display: 'flex', gap: '5px', background: '#fff', alignItems: 'center' }}>
+            <button
+              type="button"
+              onClick={startChatCamera}
+              title="Capture Real-Time Camera Photo in Chat"
+              style={{ background: '#ecfdf5', color: '#065f46', border: '1px solid #86efac', borderRadius: '6px', padding: '7px 8px', cursor: 'pointer', fontSize: '14px' }}
+            >
+              📷
+            </button>
+            <button
+              type="button"
+              onClick={() => document.getElementById('chatGalleryInput')?.click()}
+              title="Share Real Photo from Gallery in Chat"
+              style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #93c5fd', borderRadius: '6px', padding: '7px 8px', cursor: 'pointer', fontSize: '14px' }}
+            >
+              🖼️
+            </button>
+            <button
+              type="button"
+              onClick={handleVoiceSpeak}
+              title="Speak to CivicBot"
+              style={{
+                background: voiceListening ? '#ef4444' : '#f1f5f9',
+                color: voiceListening ? '#fff' : '#334155',
+                border: '1px solid #cbd5e1',
+                borderRadius: '6px',
+                padding: '7px 8px',
+                cursor: 'pointer',
+                fontSize: '14px',
+              }}
+            >
+              🎤
+            </button>
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-              placeholder={t('cs2.bot.placeholder')}
-              style={{ flex: 1, padding: '8px 10px', border: '1px solid #cbd5e1', borderRadius: '6px', outline: 'none', fontSize: '13px' }}
+              placeholder={voiceListening ? 'Listening...' : t('cs2.bot.placeholder')}
+              style={{ flex: 1, minWidth: 0, padding: '8px 9px', border: '1px solid #cbd5e1', borderRadius: '6px', outline: 'none', fontSize: '12.5px' }}
             />
             <button
               type="button"
               onClick={() => handleSend()}
               disabled={isLoading}
-              style={{ background: '#2563eb', color: '#fff', border: 'none', borderRadius: '6px', padding: '0 14px', cursor: 'pointer', fontWeight: 700 }}
+              style={{ background: '#2563eb', color: '#fff', border: 'none', borderRadius: '6px', padding: '8px 12px', cursor: 'pointer', fontWeight: 700, fontSize: '12.5px' }}
             >
               {t('cs2.bot.send')}
             </button>
@@ -363,7 +827,7 @@ Respond concisely, accurately, and helpfully in plain text (no markdown).`;
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          title="Open CivicBot 2.0 AI Assistant"
+          title="Open CivicBot 2.0 — Daily Chat, Live Camera & Gallery Photo AI"
           style={{
             width: '60px',
             height: '60px',
