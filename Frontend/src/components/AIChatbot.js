@@ -18,7 +18,7 @@ import {
   computeEvidenceSHA256,
   generateCivicReportContent,
 } from '../utils/aiImageDetector';
-import { getCommunityIoT, speakAloud } from '../utils/civic20Store';
+import { getCommunityIoT } from '../utils/civic20Store';
 import {
   sendIssueViaWhatsApp,
   sendWhatsAppMessage,
@@ -26,6 +26,20 @@ import {
 } from '../utils/whatsappConnect';
 
 const LOCAL_KEY_STORAGE = 'civicsense_gemini_api_key';
+
+function formatVoiceTime(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}:${rem < 10 ? '0' : ''}${rem}`;
+}
+
+function cleanTextForSpeech(text) {
+  return String(text || '')
+    .replace(/[*_`#]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 const QUICK_PROMPTS = [
   'Hi, how are you today?',
@@ -157,6 +171,10 @@ function buildHumanAndCivicReply(query, langCode = 'en', history = []) {
   const issues = mergeWithLocalIssues(getCityBenchmarkIssues());
   const iot = getCommunityIoT();
 
+  if (q.includes('voice') || q.includes('speak') || q.includes('audio') || q.includes('mic') || q.includes('call')) {
+    return `You can have a full voice conversation with me right here! Tap 🎙️ at the bottom to record and send a playable voice message, or tap 📞 Live Voice to chat hands-free back and forth with voice replies!`;
+  }
+
   if (q.includes('camera') || q.includes('gallery') || q.includes('photo') || q.includes('image') || q.includes('garbage') || q.includes('pothole') || q.includes('report')) {
     return `You can send a real photo RIGHT HERE in this chat! Tap 📷 (Live Camera) or 🖼️ (Gallery Photo) at the bottom of the chat box — I'll verify it's a real photo (blocking AI-generated images), identify the exact issue, and let you raise a Token ID in 1 tap!`;
   }
@@ -204,8 +222,32 @@ const AIChatbot = () => {
   const { t, i18n } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const [showKeyConfig, setShowKeyConfig] = useState(false);
-  const [voiceListening, setVoiceListening] = useState(false);
-  const [autoSpeak, setAutoSpeak] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(true);
+
+  // Voice Message Recording & Continuous Hands-Free Voice Conversation state
+  const [isRecordingVoice, setIsRecordingVoice] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [interimTranscript, setInterimTranscript] = useState('');
+  const [voiceError, setVoiceError] = useState('');
+  const [voiceChatMode, setVoiceChatMode] = useState(false);
+  const [voiceCallState, setVoiceCallState] = useState('idle'); // idle | listening | thinking | speaking
+  const [speakingMsgIdx, setSpeakingMsgIdx] = useState(null);
+
+  const mediaRecorderRef = useRef(null);
+  const micStreamRef = useRef(null);
+  const audioChunksRef = useRef([]);
+  const recordTimerRef = useRef(null);
+  const recordSecondsRef = useRef(0);
+  const recognitionRef = useRef(null);
+  const finalTranscriptRef = useRef('');
+  const interimTranscriptRef = useRef('');
+  const cancelRecordingRef = useRef(false);
+  const audioUrlsRef = useRef([]);
+  const voiceChatModeRef = useRef(false);
+  const autoSpeakRef = useRef(true);
+  const i18nLangRef = useRef(i18n.language);
+  const messagesRef = useRef([]);
+  const savedKeyRef = useRef('');
 
   // In-chat Live Camera & MobileNet Civic Classifier state
   const [chatCamOpen, setChatCamOpen] = useState(false);
@@ -259,10 +301,58 @@ const AIChatbot = () => {
   }, [chatCamOpen]);
 
   useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  useEffect(() => {
+    autoSpeakRef.current = autoSpeak;
+  }, [autoSpeak]);
+
+  useEffect(() => {
+    i18nLangRef.current = i18n.language;
+  }, [i18n.language]);
+
+  useEffect(() => {
+    savedKeyRef.current = savedKey;
+  }, [savedKey]);
+
+  useEffect(() => {
+    const urlsToRevoke = audioUrlsRef.current;
     return () => {
       if (chatStreamRef.current) {
         chatStreamRef.current.getTracks().forEach((tr) => tr.stop());
       }
+      voiceChatModeRef.current = false;
+      if (recordTimerRef.current) clearInterval(recordTimerRef.current);
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.onend = null;
+          recognitionRef.current.abort();
+        } catch {
+          // ignore
+        }
+      }
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        try {
+          cancelRecordingRef.current = true;
+          mediaRecorderRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
+      if (micStreamRef.current) {
+        micStreamRef.current.getTracks().forEach((tr) => tr.stop());
+      }
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      urlsToRevoke.forEach((u) => {
+        try {
+          URL.revokeObjectURL(u);
+        } catch {
+          // ignore
+        }
+      });
     };
   }, []);
 
@@ -397,7 +487,9 @@ const AIChatbot = () => {
           },
         },
       ]);
-      if (autoSpeak) speakAloud(replyText, getSpeechLocale(i18n.language));
+      if (autoSpeakRef.current) {
+        speakMessage(replyText, 'latest');
+      }
     } catch {
       deliverBotReply('Could not analyze this photo. Please try another clear real civic photo from 📷 Camera or 🖼️ Gallery.');
     } finally {
@@ -491,55 +583,400 @@ const AIChatbot = () => {
     ]);
   };
 
-  const handleVoiceSpeak = () => {
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRec) {
-      setMessages((prev) => [
-        ...prev,
-        { text: 'Voice input requires Chrome or Edge. You can type your message below!', sender: 'bot' },
-      ]);
+  const stopSpeaking = () => {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeakingMsgIdx(null);
+  };
+
+  const speakMessage = (text, msgKey = 'latest', onComplete = null) => {
+    const cleaned = cleanTextForSpeech(text);
+    if (!cleaned || !('speechSynthesis' in window)) {
+      if (onComplete) onComplete();
       return;
     }
     try {
-      const rec = new SpeechRec();
-      rec.lang = getSpeechLocale(i18n.language);
-      rec.interimResults = false;
-      rec.maxAlternatives = 1;
-      setVoiceListening(true);
-      rec.onresult = (event) => {
-        const spoken = event.results?.[0]?.[0]?.transcript || '';
-        setVoiceListening(false);
-        if (spoken.trim()) handleSend(spoken.trim());
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(cleaned);
+      utter.lang = getSpeechLocale(i18nLangRef.current);
+      utter.rate = 1.0;
+      let finished = false;
+      const done = () => {
+        if (finished) return;
+        finished = true;
+        setSpeakingMsgIdx(null);
+        if (onComplete) onComplete();
       };
-      rec.onerror = () => setVoiceListening(false);
-      rec.onend = () => setVoiceListening(false);
+      utter.onstart = () => setSpeakingMsgIdx(msgKey);
+      utter.onend = done;
+      utter.onerror = done;
+      window.speechSynthesis.speak(utter);
+    } catch {
+      setSpeakingMsgIdx(null);
+      if (onComplete) onComplete();
+    }
+  };
+
+  const stopRecognitionSafe = () => {
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.onresult = null;
+        recognitionRef.current.onerror = null;
+        recognitionRef.current.onend = null;
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+      recognitionRef.current = null;
+    }
+  };
+
+  const stopLiveVoiceCall = () => {
+    voiceChatModeRef.current = false;
+    setVoiceChatMode(false);
+    setVoiceCallState('idle');
+    setInterimTranscript('');
+    stopRecognitionSafe();
+    stopSpeaking();
+  };
+
+  const startLiveVoiceTurn = () => {
+    if (!voiceChatModeRef.current) return;
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setVoiceError('Live Voice Conversation requires Chrome or Edge.');
+      stopLiveVoiceCall();
+      return;
+    }
+
+    stopRecognitionSafe();
+    stopSpeaking();
+    setVoiceError('');
+    setInterimTranscript('');
+    setVoiceCallState('listening');
+
+    let finalSpoken = '';
+    let latestInterim = '';
+    let submitted = false;
+
+    try {
+      const rec = new SpeechRec();
+      rec.lang = getSpeechLocale(i18nLangRef.current);
+      rec.continuous = false;
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+      recognitionRef.current = rec;
+
+      rec.onresult = (event) => {
+        let interim = '';
+        for (let idx = event.resultIndex; idx < event.results.length; idx += 1) {
+          const piece = event.results[idx][0]?.transcript || '';
+          if (event.results[idx].isFinal) {
+            finalSpoken += `${piece} `;
+          } else {
+            interim += piece;
+          }
+        }
+        latestInterim = interim;
+        setInterimTranscript((finalSpoken + interim).trim());
+      };
+
+      rec.onerror = (ev) => {
+        if (!voiceChatModeRef.current) return;
+        if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+          setVoiceError('Microphone permission denied. Please allow microphone access to use Live Voice.');
+          stopLiveVoiceCall();
+          return;
+        }
+        if (ev.error === 'no-speech' || ev.error === 'aborted') {
+          return;
+        }
+      };
+
+      rec.onend = () => {
+        if (!voiceChatModeRef.current || submitted) return;
+        const spoken = (finalSpoken || latestInterim).trim();
+        setInterimTranscript('');
+        if (spoken) {
+          submitted = true;
+          setVoiceCallState('thinking');
+          handleSend(spoken, {
+            isVoiceMessage: true,
+            speakReply: true,
+            fromLiveCall: true,
+          });
+        } else {
+          // Gently keep listening while Live Voice Call is active
+          setTimeout(() => {
+            if (voiceChatModeRef.current) startLiveVoiceTurn();
+          }, 350);
+        }
+      };
+
       rec.start();
     } catch {
-      setVoiceListening(false);
+      setVoiceError('Could not start microphone. Please check browser mic permissions.');
+      stopLiveVoiceCall();
     }
   };
 
-  const deliverBotReply = (replyText) => {
-    setMessages((prev) => [...prev, { text: replyText, sender: 'bot' }]);
-    if (autoSpeak) {
-      speakAloud(replyText, getSpeechLocale(i18n.language));
+  const toggleLiveVoiceCall = () => {
+    if (voiceChatModeRef.current) {
+      stopLiveVoiceCall();
+      return;
+    }
+    if (isRecordingVoice) {
+      stopVoiceMessageRecording(true);
+    }
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setVoiceError('Live Voice Conversation works best in Chrome or Edge. You can still record a 🎙️ Voice Message below!');
+      return;
+    }
+    voiceChatModeRef.current = true;
+    setVoiceChatMode(true);
+    setAutoSpeak(true);
+    autoSpeakRef.current = true;
+    startLiveVoiceTurn();
+  };
+
+  const startVoiceMessageRecording = async () => {
+    setVoiceError('');
+    if (voiceChatModeRef.current) {
+      stopLiveVoiceCall();
+    }
+    stopSpeaking();
+    stopRecognitionSafe();
+
+    finalTranscriptRef.current = '';
+    interimTranscriptRef.current = '';
+    cancelRecordingRef.current = false;
+    audioChunksRef.current = [];
+    recordSecondsRef.current = 0;
+    setRecordSeconds(0);
+    setInterimTranscript('');
+
+    let hasAudioRecorder = false;
+
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined') {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        micStreamRef.current = stream;
+
+        let recorderOptions = {};
+        if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
+          recorderOptions = { mimeType: 'audio/webm;codecs=opus' };
+        } else if (MediaRecorder.isTypeSupported('audio/webm')) {
+          recorderOptions = { mimeType: 'audio/webm' };
+        } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
+          recorderOptions = { mimeType: 'audio/mp4' };
+        }
+
+        const recorder = new MediaRecorder(stream, recorderOptions);
+        mediaRecorderRef.current = recorder;
+
+        recorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) {
+            audioChunksRef.current.push(ev.data);
+          }
+        };
+
+        recorder.onstop = () => {
+          if (recordTimerRef.current) {
+            clearInterval(recordTimerRef.current);
+            recordTimerRef.current = null;
+          }
+          if (micStreamRef.current) {
+            micStreamRef.current.getTracks().forEach((tr) => tr.stop());
+            micStreamRef.current = null;
+          }
+          setIsRecordingVoice(false);
+
+          if (cancelRecordingRef.current) {
+            audioChunksRef.current = [];
+            setInterimTranscript('');
+            return;
+          }
+
+          const durationSec = Math.max(1, recordSecondsRef.current);
+          const mimeType = recorder.mimeType || 'audio/webm';
+          let audioUrl = null;
+          if (audioChunksRef.current.length > 0) {
+            const blob = new Blob(audioChunksRef.current, { type: mimeType });
+            audioUrl = URL.createObjectURL(blob);
+            audioUrlsRef.current.push(audioUrl);
+          }
+
+          const spokenText = `${finalTranscriptRef.current} ${interimTranscriptRef.current}`.trim();
+          setInterimTranscript('');
+
+          handleSend(spokenText || '🎤 Voice message', {
+            audioUrl,
+            audioDuration: durationSec,
+            isVoiceMessage: true,
+            speakReply: true,
+            noTranscript: !spokenText,
+          });
+        };
+
+        recorder.start(250);
+        hasAudioRecorder = true;
+      } catch {
+        setVoiceError('Microphone permission denied. Please allow mic access in your browser.');
+        return;
+      }
+    }
+
+    // Run live SpeechRecognition in parallel to transcribe the voice message
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRec) {
+      try {
+        const rec = new SpeechRec();
+        rec.lang = getSpeechLocale(i18nLangRef.current);
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+        recognitionRef.current = rec;
+
+        rec.onresult = (event) => {
+          let interim = '';
+          for (let idx = event.resultIndex; idx < event.results.length; idx += 1) {
+            const piece = event.results[idx][0]?.transcript || '';
+            if (event.results[idx].isFinal) {
+              finalTranscriptRef.current += `${piece} `;
+            } else {
+              interim += piece;
+            }
+          }
+          interimTranscriptRef.current = interim;
+          setInterimTranscript(`${finalTranscriptRef.current}${interim}`.trim());
+        };
+
+        rec.onerror = () => {
+          // Keep audio recording running even if speech-to-text has a transient error
+        };
+
+        rec.start();
+      } catch {
+        // Audio recording still works without live transcription
+      }
+    } else if (!hasAudioRecorder) {
+      setVoiceError('Voice recording is not supported in this browser. Please use Chrome or Edge.');
+      return;
+    }
+
+    setIsRecordingVoice(true);
+    recordTimerRef.current = setInterval(() => {
+      recordSecondsRef.current += 1;
+      setRecordSeconds(recordSecondsRef.current);
+    }, 1000);
+  };
+
+  const stopVoiceMessageRecording = (cancel = false) => {
+    cancelRecordingRef.current = cancel;
+    stopRecognitionSafe();
+    if (recordTimerRef.current) {
+      clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        setIsRecordingVoice(false);
+      }
+      return;
+    }
+
+    // Fallback path when only SpeechRecognition ran without MediaRecorder
+    setIsRecordingVoice(false);
+    if (!cancel) {
+      const spokenText = `${finalTranscriptRef.current} ${interimTranscriptRef.current}`.trim();
+      setInterimTranscript('');
+      if (spokenText) {
+        handleSend(spokenText, {
+          audioDuration: Math.max(1, recordSecondsRef.current),
+          isVoiceMessage: true,
+          speakReply: true,
+        });
+      }
+    } else {
+      setInterimTranscript('');
     }
   };
 
-  const handleSend = async (overrideText = null) => {
+  const deliverBotReply = (replyText, options = {}) => {
+    const { speakReply = false, fromLiveCall = false } = options;
+    let botIndex = null;
+    setMessages((prev) => {
+      botIndex = prev.length;
+      return [...prev, { text: replyText, sender: 'bot', isVoiceReply: speakReply || autoSpeakRef.current }];
+    });
+
+    const shouldSpeak = speakReply || autoSpeakRef.current || fromLiveCall;
+    if (shouldSpeak) {
+      if (fromLiveCall && voiceChatModeRef.current) {
+        setVoiceCallState('speaking');
+      }
+      speakMessage(replyText, botIndex ?? 'latest', () => {
+        if (fromLiveCall && voiceChatModeRef.current) {
+          setTimeout(() => {
+            if (voiceChatModeRef.current) startLiveVoiceTurn();
+          }, 350);
+        }
+      });
+    } else if (fromLiveCall && voiceChatModeRef.current) {
+      setTimeout(() => {
+        if (voiceChatModeRef.current) startLiveVoiceTurn();
+      }, 350);
+    }
+  };
+
+  const handleSend = async (overrideText = null, options = {}) => {
+    const {
+      audioUrl = null,
+      audioDuration = null,
+      isVoiceMessage = false,
+      speakReply = false,
+      fromLiveCall = false,
+      noTranscript = false,
+    } = options;
+
     const userMsg = (overrideText !== null ? overrideText : input).trim();
-    if (!userMsg) return;
+    if (!userMsg && !audioUrl) return;
 
-    const updatedHistory = [...messages, { text: userMsg, sender: 'user' }];
+    const userBubble = {
+      text: userMsg || '🎤 Voice message',
+      sender: 'user',
+      ...(audioUrl ? { audioUrl } : {}),
+      ...(audioDuration ? { audioDuration } : {}),
+      ...(isVoiceMessage ? { isVoiceMessage: true } : {}),
+    };
+
+    const updatedHistory = [...messagesRef.current, userBubble];
+    messagesRef.current = updatedHistory;
     setMessages(updatedHistory);
     if (overrideText === null) setInput('');
     setIsLoading(true);
 
     try {
-      if (hasValidGeminiKey) {
-        const genAI = new GoogleGenerativeAI(savedKey.trim());
+      if (noTranscript) {
+        deliverBotReply(
+          '🎙️ I received your voice message! I could not hear clear speech words in that clip — try speaking a little closer to the mic, or tap 📞 Live Voice for real-time voice conversation!',
+          { speakReply: true, fromLiveCall }
+        );
+        setIsLoading(false);
+        return;
+      }
+
+      const activeKey = savedKeyRef.current;
+      const keyReady = Boolean(activeKey && activeKey.trim() && activeKey !== 'YOUR_API_KEY');
+      if (keyReady) {
+        const genAI = new GoogleGenerativeAI(activeKey.trim());
         const activeLangName =
-          SUPPORTED_LANGUAGES.find((l) => l.code === i18n.language)?.name || 'English';
+          SUPPORTED_LANGUAGES.find((l) => l.code === i18nLangRef.current)?.name || 'English';
         const recentContext = updatedHistory
           .slice(-6)
           .map((m) => `${m.sender === 'user' ? 'User' : 'CivicBot'}: ${m.text}`)
@@ -547,7 +984,8 @@ const AIChatbot = () => {
 
         const prompt = `You are CivicBot 2.0, a warm, friendly, natural human-conversation AI companion AND smart city assistant for CivicSense AI 2.0 (by Sujju Software Solutions).
 Chat naturally like a helpful friend for everyday daily human conversations (greetings, feelings, advice, jokes, study/work questions, life chats), AND help with CivicSense AI 2.0 features (in-chat camera/gallery real photo verification, Token IDs, Community Feed, Leaderboard, Power BI Analytics, 50 features, Digital Twin, IoT sensors).
-The user's active UI language is ${activeLangName}. Respond in ${activeLangName} unless the user writes in another language.
+The user's active UI language is ${activeLangName}. Respond in ${activeLangName} unless the user writes or speaks in another language.
+${isVoiceMessage ? 'The user sent this as a voice message. Keep your reply conversational, concise, and natural when spoken aloud.' : ''}
 Recent conversation:
 ${recentContext}
 Respond warmly, naturally, and concisely in plain text (no markdown).`;
@@ -559,7 +997,7 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
             const result = await model.generateContent(prompt);
             const reply = result.response.text();
             if (reply) {
-              deliverBotReply(reply);
+              deliverBotReply(reply, { speakReply, fromLiveCall });
               setIsLoading(false);
               return;
             }
@@ -569,10 +1007,13 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
         }
       }
 
-      const localReply = buildHumanAndCivicReply(userMsg, i18n.language, updatedHistory);
-      deliverBotReply(localReply);
+      const localReply = buildHumanAndCivicReply(userMsg, i18nLangRef.current, updatedHistory);
+      deliverBotReply(localReply, { speakReply, fromLiveCall });
     } catch {
-      deliverBotReply(buildHumanAndCivicReply(userMsg, i18n.language, updatedHistory));
+      deliverBotReply(buildHumanAndCivicReply(userMsg, i18nLangRef.current, updatedHistory), {
+        speakReply,
+        fromLiveCall,
+      });
     } finally {
       setIsLoading(false);
     }
@@ -624,9 +1065,13 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
             }}
           >
             <div>
-              <div style={{ fontSize: '14px' }}>🤖 CivicBot 2.0 • Daily Chat & Camera</div>
+              <div style={{ fontSize: '14px' }}>🤖 CivicBot 2.0 • Voice & Camera</div>
               <div style={{ fontSize: '10.5px', opacity: 0.9, fontWeight: 500 }}>
-                {hasValidGeminiKey ? '🟢 Gemini Live Human Chat' : '💬 Daily Chat • 📷 Real Photo AI'}
+                {voiceChatMode
+                  ? '🟢 Live Hands-Free Voice Conversation'
+                  : hasValidGeminiKey
+                    ? '🟢 Gemini Live Voice & Chat'
+                    : '🎙️ Voice Chat • 📷 Real Photo AI'}
               </div>
             </div>
             <div style={{ display: 'flex', gap: '5px', alignItems: 'center' }}>
@@ -690,6 +1135,9 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
                 type="button"
                 onClick={() => {
                   stopChatCamera();
+                  stopLiveVoiceCall();
+                  if (isRecordingVoice) stopVoiceMessageRecording(true);
+                  stopSpeaking();
                   setIsOpen(false);
                 }}
                 style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', fontSize: '16px' }}
@@ -770,6 +1218,105 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
             </div>
           )}
 
+          {voiceError && (
+            <div
+              style={{
+                padding: '6px 10px',
+                background: '#fef2f2',
+                color: '#991b1b',
+                fontSize: '11.5px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '6px',
+              }}
+            >
+              <span>{voiceError}</span>
+              <button
+                type="button"
+                onClick={() => setVoiceError('')}
+                style={{ border: 'none', background: 'transparent', color: '#991b1b', cursor: 'pointer', fontWeight: 800 }}
+              >
+                ✖
+              </button>
+            </div>
+          )}
+
+          {/* Continuous Live Voice Conversation Banner */}
+          {voiceChatMode && (
+            <div
+              style={{
+                padding: '8px 10px',
+                background: 'linear-gradient(135deg, #064e3b, #0f766e)',
+                color: '#ecfdf5',
+                borderBottom: '1px solid #10b981',
+                fontSize: '12px',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                <div style={{ fontWeight: 800 }}>
+                  {voiceCallState === 'listening'
+                    ? '🎙️ Listening — speak naturally...'
+                    : voiceCallState === 'thinking'
+                      ? '🤖 Understanding your voice...'
+                      : voiceCallState === 'speaking'
+                        ? '🔊 CivicBot is replying by voice...'
+                        : '📞 Live Voice Conversation Active'}
+                </div>
+                <div style={{ display: 'flex', gap: '4px' }}>
+                  {voiceCallState === 'speaking' && (
+                    <button
+                      type="button"
+                      onClick={() => startLiveVoiceTurn()}
+                      style={{
+                        padding: '3px 7px',
+                        borderRadius: '5px',
+                        border: 'none',
+                        background: '#34d399',
+                        color: '#064e3b',
+                        fontWeight: 800,
+                        fontSize: '11px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      🎙️ Speak
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={stopLiveVoiceCall}
+                    style={{
+                      padding: '3px 8px',
+                      borderRadius: '5px',
+                      border: 'none',
+                      background: '#ef4444',
+                      color: '#fff',
+                      fontWeight: 800,
+                      fontSize: '11px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    ⏹️ End
+                  </button>
+                </div>
+              </div>
+              {interimTranscript && (
+                <div
+                  style={{
+                    marginTop: '4px',
+                    fontSize: '11.5px',
+                    background: 'rgba(255,255,255,0.14)',
+                    padding: '4px 7px',
+                    borderRadius: '6px',
+                    fontStyle: 'italic',
+                  }}
+                >
+                  “{interimTranscript}”
+                </div>
+              )}
+            </div>
+          )}
+
           <div
             style={{
               flex: 1,
@@ -802,7 +1349,57 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
                     style={{ width: '100%', maxHeight: '150px', objectFit: 'cover', borderRadius: '8px', marginBottom: '6px', display: 'block' }}
                   />
                 )}
+                {msg.audioUrl && (
+                  <div style={{ marginBottom: '6px' }}>
+                    <div
+                      style={{
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        opacity: 0.92,
+                        marginBottom: '4px',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                      }}
+                    >
+                      <span>🎙️ Voice Message</span>
+                      {msg.audioDuration ? <span>{formatVoiceTime(msg.audioDuration)}</span> : null}
+                    </div>
+                    <audio
+                      controls
+                      src={msg.audioUrl}
+                      style={{ width: '100%', maxWidth: '250px', height: '32px', display: 'block' }}
+                    />
+                  </div>
+                )}
+                {msg.isVoiceMessage && !msg.audioUrl && (
+                  <div style={{ fontSize: '10.5px', opacity: 0.85, fontWeight: 700, marginBottom: '2px' }}>
+                    🎙️ Voice
+                  </div>
+                )}
                 <div>{msg.text}</div>
+                {msg.sender === 'bot' && (
+                  <div style={{ marginTop: '5px', display: 'flex', justifyContent: 'flex-end' }}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        speakingMsgIdx === i ? stopSpeaking() : speakMessage(msg.text, i)
+                      }
+                      title={speakingMsgIdx === i ? 'Stop voice playback' : 'Play this reply as voice'}
+                      style={{
+                        background: speakingMsgIdx === i ? '#ef4444' : 'rgba(15,23,42,0.08)',
+                        color: speakingMsgIdx === i ? '#fff' : '#334155',
+                        border: 'none',
+                        borderRadius: '999px',
+                        padding: '2px 8px',
+                        fontSize: '10.5px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {speakingMsgIdx === i ? '⏹️ Stop' : '🔊 Play Voice'}
+                    </button>
+                  </div>
+                )}
                 {msg.actionReport && !msg.raisedTokenId && (
                   <button
                     type="button"
@@ -845,21 +1442,39 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Clear Camera & Gallery Action Strip + Quick Prompts */}
-          <div style={{ padding: '6px 8px', background: '#eef2ff', borderTop: '1px solid #c7d2fe', display: 'flex', gap: '6px' }}>
+          {/* Clear Camera, Gallery & Live Voice Action Strip */}
+          <div style={{ padding: '6px 8px', background: '#eef2ff', borderTop: '1px solid #c7d2fe', display: 'flex', gap: '5px' }}>
             <button
               type="button"
               onClick={startChatCamera}
-              style={{ flex: 1, padding: '6px 8px', borderRadius: '7px', border: '1px solid #10b981', background: '#ecfdf5', color: '#065f46', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+              style={{ flex: 1, padding: '6px 5px', borderRadius: '7px', border: '1px solid #10b981', background: '#ecfdf5', color: '#065f46', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer' }}
             >
-              📷 Camera Photo
+              📷 Camera
             </button>
             <button
               type="button"
               onClick={() => document.getElementById('chatGalleryInput')?.click()}
-              style={{ flex: 1, padding: '6px 8px', borderRadius: '7px', border: '1px solid #3b82f6', background: '#eff6ff', color: '#1d4ed8', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+              style={{ flex: 1, padding: '6px 5px', borderRadius: '7px', border: '1px solid #3b82f6', background: '#eff6ff', color: '#1d4ed8', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer' }}
             >
-              🖼️ Gallery Photo
+              🖼️ Gallery
+            </button>
+            <button
+              type="button"
+              onClick={toggleLiveVoiceCall}
+              title="Start continuous hands-free voice conversation"
+              style={{
+                flex: 1.15,
+                padding: '6px 5px',
+                borderRadius: '7px',
+                border: voiceChatMode ? '1px solid #dc2626' : '1px solid #7c3aed',
+                background: voiceChatMode ? '#fee2e2' : '#f5f3ff',
+                color: voiceChatMode ? '#991b1b' : '#5b21b6',
+                fontSize: '11.5px',
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              {voiceChatMode ? '⏹️ End Voice' : '📞 Live Voice'}
             </button>
           </div>
 
@@ -886,56 +1501,126 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
             ))}
           </div>
 
-          <div style={{ padding: '8px', borderTop: '1px solid #e2e8f0', display: 'flex', gap: '5px', background: '#fff', alignItems: 'center' }}>
-            <button
-              type="button"
-              onClick={startChatCamera}
-              title="Capture Real-Time Camera Photo in Chat"
-              style={{ background: '#ecfdf5', color: '#065f46', border: '1px solid #86efac', borderRadius: '6px', padding: '7px 8px', cursor: 'pointer', fontSize: '14px' }}
-            >
-              📷
-            </button>
-            <button
-              type="button"
-              onClick={() => document.getElementById('chatGalleryInput')?.click()}
-              title="Share Real Photo from Gallery in Chat"
-              style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #93c5fd', borderRadius: '6px', padding: '7px 8px', cursor: 'pointer', fontSize: '14px' }}
-            >
-              🖼️
-            </button>
-            <button
-              type="button"
-              onClick={handleVoiceSpeak}
-              title="Speak to CivicBot"
+          {isRecordingVoice ? (
+            <div
               style={{
-                background: voiceListening ? '#ef4444' : '#f1f5f9',
-                color: voiceListening ? '#fff' : '#334155',
-                border: '1px solid #cbd5e1',
-                borderRadius: '6px',
-                padding: '7px 8px',
-                cursor: 'pointer',
-                fontSize: '14px',
+                padding: '8px 10px',
+                borderTop: '1px solid #fecaca',
+                background: '#fef2f2',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
               }}
             >
-              🎤
-            </button>
-            <input
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-              placeholder={voiceListening ? 'Listening...' : t('cs2.bot.placeholder')}
-              style={{ flex: 1, minWidth: 0, padding: '8px 9px', border: '1px solid #cbd5e1', borderRadius: '6px', outline: 'none', fontSize: '12.5px' }}
-            />
-            <button
-              type="button"
-              onClick={() => handleSend()}
-              disabled={isLoading}
-              style={{ background: '#2563eb', color: '#fff', border: 'none', borderRadius: '6px', padding: '8px 12px', cursor: 'pointer', fontWeight: 700, fontSize: '12.5px' }}
-            >
-              {t('cs2.bot.send')}
-            </button>
-          </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#b91c1c', fontWeight: 800, fontSize: '12.5px' }}>
+                  <span>🔴 Recording Voice Message</span>
+                  <span style={{ fontFamily: 'monospace', background: '#fee2e2', padding: '2px 6px', borderRadius: '4px' }}>
+                    {formatVoiceTime(recordSeconds)}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  <button
+                    type="button"
+                    onClick={() => stopVoiceMessageRecording(true)}
+                    style={{
+                      background: '#e2e8f0',
+                      color: '#334155',
+                      border: 'none',
+                      borderRadius: '6px',
+                      padding: '6px 9px',
+                      cursor: 'pointer',
+                      fontWeight: 700,
+                      fontSize: '12px',
+                    }}
+                  >
+                    ✖ Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => stopVoiceMessageRecording(false)}
+                    style={{
+                      background: '#16a34a',
+                      color: '#fff',
+                      border: 'none',
+                      borderRadius: '6px',
+                      padding: '6px 11px',
+                      cursor: 'pointer',
+                      fontWeight: 800,
+                      fontSize: '12px',
+                    }}
+                  >
+                    ➤ Send Voice
+                  </button>
+                </div>
+              </div>
+              {interimTranscript && (
+                <div
+                  style={{
+                    fontSize: '11.5px',
+                    color: '#7f1d1d',
+                    background: '#fff',
+                    border: '1px solid #fecaca',
+                    borderRadius: '6px',
+                    padding: '4px 8px',
+                  }}
+                >
+                  🎙️ {interimTranscript}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div style={{ padding: '8px', borderTop: '1px solid #e2e8f0', display: 'flex', gap: '5px', background: '#fff', alignItems: 'center' }}>
+              <button
+                type="button"
+                onClick={startChatCamera}
+                title="Capture Real-Time Camera Photo in Chat"
+                style={{ background: '#ecfdf5', color: '#065f46', border: '1px solid #86efac', borderRadius: '6px', padding: '7px 8px', cursor: 'pointer', fontSize: '14px' }}
+              >
+                📷
+              </button>
+              <button
+                type="button"
+                onClick={() => document.getElementById('chatGalleryInput')?.click()}
+                title="Share Real Photo from Gallery in Chat"
+                style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #93c5fd', borderRadius: '6px', padding: '7px 8px', cursor: 'pointer', fontSize: '14px' }}
+              >
+                🖼️
+              </button>
+              <button
+                type="button"
+                onClick={startVoiceMessageRecording}
+                title="Record & Send Voice Message"
+                style={{
+                  background: '#fef2f2',
+                  color: '#b91c1c',
+                  border: '1px solid #fca5a5',
+                  borderRadius: '6px',
+                  padding: '7px 8px',
+                  cursor: 'pointer',
+                  fontSize: '14px',
+                }}
+              >
+                🎙️
+              </button>
+              <input
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+                placeholder={t('cs2.bot.placeholder')}
+                style={{ flex: 1, minWidth: 0, padding: '8px 9px', border: '1px solid #cbd5e1', borderRadius: '6px', outline: 'none', fontSize: '12.5px' }}
+              />
+              <button
+                type="button"
+                onClick={() => handleSend()}
+                disabled={isLoading}
+                style={{ background: '#2563eb', color: '#fff', border: 'none', borderRadius: '6px', padding: '8px 12px', cursor: 'pointer', fontWeight: 700, fontSize: '12.5px' }}
+              >
+                {t('cs2.bot.send')}
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <button
