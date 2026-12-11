@@ -28,6 +28,8 @@ import {
   rateIssueResolution,
 } from '../utils/civic20Store';
 import CivicSense2Hub from './CivicSense2Hub';
+import WhatsAppConnectCard from '../components/WhatsAppConnectCard';
+import { sendIssueViaWhatsApp } from '../utils/whatsappConnect';
 
 // Fix for default marker icons in Leaflet
 delete L.Icon.Default.prototype._getIconUrl;
@@ -334,6 +336,13 @@ function CitizenDashboard() {
           >
             <span>🛡️</span> {t('cs2.nav.security')}
           </button>
+          <button
+            className={`cd-nav-item ${activeTab === 'cs2_whatsapp' ? 'active' : ''}`}
+            onClick={() => setActiveTab('cs2_whatsapp')}
+            style={{ color: activeTab === 'cs2_whatsapp' ? '#fff' : '#4ade80' }}
+          >
+            <span>💬</span> WhatsApp Connect
+          </button>
           <button className="cd-nav-item" onClick={() => navigate('/report-issue')}>
             <span>➕</span> {t('cs2.nav.report')}
           </button>
@@ -444,7 +453,9 @@ function CitizenDashboard() {
         )}
 
         {/* Native Embedded CivicSense 2.0 Workspace Tabs inside Main Website */}
-        {activeTab.startsWith('cs2_') ? (
+        {activeTab === 'cs2_whatsapp' ? (
+          <WhatsAppConnectCard onToast={(m) => setNotification(m)} />
+        ) : activeTab.startsWith('cs2_') ? (
           <CivicSense2Hub
             embedded
             initialTab={
@@ -968,6 +979,16 @@ function CitizenDashboard() {
                         </div>
 
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              sendIssueViaWhatsApp(issue);
+                              setNotification(`💬 Opened WhatsApp for Token ${issue.tokenId}!`);
+                            }}
+                            style={{ padding: '7px 12px', borderRadius: '6px', border: 'none', background: '#16a34a', color: '#fff', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}
+                          >
+                            💬 Send to WhatsApp
+                          </button>
                           <button
                             type="button"
                             onClick={() => downloadIssueReceiptPDF(issue)}

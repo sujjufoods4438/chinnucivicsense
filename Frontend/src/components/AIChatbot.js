@@ -19,6 +19,11 @@ import {
   generateCivicReportContent,
 } from '../utils/aiImageDetector';
 import { getCommunityIoT, speakAloud } from '../utils/civic20Store';
+import {
+  sendIssueViaWhatsApp,
+  sendWhatsAppMessage,
+  getWhatsAppConfig,
+} from '../utils/whatsappConnect';
 
 const LOCAL_KEY_STORAGE = 'civicsense_gemini_api_key';
 
@@ -455,7 +460,7 @@ const AIChatbot = () => {
     });
     setMessages((prev) =>
       prev
-        .map((m, idx) => (idx === msgIndex ? { ...m, raisedTokenId: rec.tokenId } : m))
+        .map((m, idx) => (idx === msgIndex ? { ...m, raisedTokenId: rec.tokenId, raisedRecord: rec } : m))
         .concat({
           sender: 'bot',
           text: `🎫 Done! Token ${rec.tokenId} raised for ${getCategoryMeta(actionReport.issueType).label} (+25 Leaderboard points) and synced to your Dashboard & Community Feed!`,
@@ -624,7 +629,30 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
                 {hasValidGeminiKey ? '🟢 Gemini Live Human Chat' : '💬 Daily Chat • 📷 Real Photo AI'}
               </div>
             </div>
-            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: '5px', alignItems: 'center' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  const cfg = getWhatsAppConfig();
+                  sendWhatsAppMessage({
+                    phone: cfg.helplinePhone || cfg.citizenPhone,
+                    message: 'Hi CivicSense AI 2.0! I am connecting from CivicBot 2.0 to report/track a civic issue.',
+                  });
+                }}
+                title="Open CivicSense 2.0 on WhatsApp"
+                style={{
+                  background: '#22c55e',
+                  border: 'none',
+                  color: '#052e16',
+                  borderRadius: '6px',
+                  padding: '4px 7px',
+                  cursor: 'pointer',
+                  fontSize: '11.5px',
+                  fontWeight: 800,
+                }}
+              >
+                💬 WA
+              </button>
               <button
                 type="button"
                 onClick={() => setAutoSpeak((v) => !v)}
@@ -796,8 +824,19 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
                   </button>
                 )}
                 {msg.raisedTokenId && (
-                  <div style={{ marginTop: '6px', fontSize: '11.5px', fontWeight: 800, color: '#065f46' }}>
-                    ✅ Token Raised: {msg.raisedTokenId}
+                  <div style={{ marginTop: '6px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                    <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#065f46' }}>
+                      ✅ Token Raised: {msg.raisedTokenId}
+                    </div>
+                    {msg.raisedRecord && (
+                      <button
+                        type="button"
+                        onClick={() => sendIssueViaWhatsApp(msg.raisedRecord)}
+                        style={{ padding: '5px 8px', borderRadius: '6px', border: 'none', background: '#16a34a', color: '#fff', fontWeight: 700, fontSize: '11.5px', cursor: 'pointer' }}
+                      >
+                        💬 Send Token to WhatsApp
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

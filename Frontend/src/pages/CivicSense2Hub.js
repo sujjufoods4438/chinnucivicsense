@@ -25,6 +25,7 @@ import {
 } from '../utils/civicStore';
 import { computeEvidenceSHA256 } from '../utils/aiImageDetector';
 import Feature50Runner from '../components/Feature50Runner';
+import WhatsAppConnectCard from '../components/WhatsAppConnectCard';
 import {
   getOfflineReports,
   saveOfflineReport,
@@ -683,6 +684,9 @@ function CivicSense2Hub({ embedded = false, initialTab = 'all50' }) {
         {/* ================= TAB 2: CITIZEN EXPERIENCE (1-10) ================= */}
         {activeTab === 'citizen' && (
           <>
+            <div style={{ marginBottom: 16 }}>
+              <WhatsAppConnectCard onToast={showToast} />
+            </div>
             <div className="cs2-grid-2">
               {/* 1. Offline Reporting */}
               <div className="cs2-card">

@@ -73,6 +73,7 @@ if (!process.env.MONGODB_URI) {
 
 app.use("/api/auth", require("./routes/authRoute"));
 app.use("/api/issues", require("./routes/issueRoute"));
+app.use("/api/whatsapp", require("./routes/whatsappRoute"));
 
 app.get("/", (req, res) => {
   res.send("CivicSense Backend is running successfully");

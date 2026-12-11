@@ -24,6 +24,7 @@ import {
   getConsentPrefs,
   submitAiFeedback,
 } from '../utils/civic20Store';
+import { sendIssueViaWhatsApp } from '../utils/whatsappConnect';
 import {
   CATEGORY_LIST,
   getCategoryMeta,
@@ -1181,13 +1182,10 @@ function ReportIssue() {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  const msg = encodeURIComponent(`CivicSense AI 2.0 Token Raised!\nToken: ${submittedReceipt.tokenId}\nIssue: ${submittedReceipt.categoryLabel}\nTitle: ${submittedReceipt.title}\nTrack: ${window.location.origin}/track?token=${submittedReceipt.tokenId}`);
-                  window.open(`https://wa.me/?text=${msg}`, '_blank');
-                }}
-                style={{ padding: '10px 16px', borderRadius: '8px', border: 'none', background: '#22c55e', color: '#0f172a', fontWeight: 700, cursor: 'pointer' }}
+                onClick={() => sendIssueViaWhatsApp(submittedReceipt)}
+                style={{ padding: '10px 16px', borderRadius: '8px', border: 'none', background: '#22c55e', color: '#052e16', fontWeight: 800, cursor: 'pointer' }}
               >
-                💬 Share via WhatsApp
+                💬 Share Token on WhatsApp
               </button>
               <button
                 type="button"
