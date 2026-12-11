@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import '../styles/Auth.css';
 import { API_BASE_URL, API_URL } from "../config";
+import LanguageSelector from '../components/LanguageSelector';
 
 function AdminLogin() {
+  const { t } = useTranslation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -56,10 +59,13 @@ function AdminLogin() {
   return (
     <div className="auth-container">
       <div className="auth-box">
-        <h2>Admin Login</h2>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '10px' }}>
+          <LanguageSelector />
+        </div>
+        <h2>{t('cs2.login.adminHeading')}</h2>
         <form onSubmit={handleAdminLogin}>
           <div className="form-group">
-            <label>Email:</label>
+            <label>{t('cs2.login.emailLabel')}:</label>
             <input
               type="email"
               value={email}
@@ -68,7 +74,7 @@ function AdminLogin() {
             />
           </div>
           <div className="form-group">
-            <label>Password:</label>
+            <label>{t('cs2.login.passwordLabel')}:</label>
             <input
               type="password"
               value={password}
@@ -78,11 +84,11 @@ function AdminLogin() {
           </div>
           {error && <p className="error">{error}</p>}
           <button type="submit" disabled={loading}>
-            {loading ? 'Logging in...' : 'Admin Login'}
+            {loading ? t('cs2.login.loggingIn') : t('cs2.login.adminLoginBtn')}
           </button>
         </form>
         <p>
-          Citizen login? <Link to="/login">Click here</Link>
+          {t('cs2.login.citizenLogin')} <Link to="/login">{t('cs2.login.clickHere')}</Link>
         </p>
       </div>
     </div>

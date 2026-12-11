@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { API_BASE_URL, API_URL } from '../config';
+import LanguageSelector from '../components/LanguageSelector';
 import '../styles/Auth.css';
 
 function Signup() {
+  const { t } = useTranslation();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -74,10 +77,13 @@ function Signup() {
   return (
     <div className="auth-container">
       <div className="auth-box">
-        <h2>Create Account</h2>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '10px' }}>
+          <LanguageSelector />
+        </div>
+        <h2>{t('cs2.login.signupHeading')}</h2>
         <form onSubmit={handleSignup}>
           <div className="form-group">
-            <label>Name:</label>
+            <label>{t('cs2.login.nameLabel')}:</label>
             <input
               type="text"
               name="name"
@@ -87,7 +93,7 @@ function Signup() {
             />
           </div>
           <div className="form-group">
-            <label>Email:</label>
+            <label>{t('cs2.login.emailLabel')}:</label>
             <input
               type="email"
               name="email"
@@ -97,7 +103,7 @@ function Signup() {
             />
           </div>
           <div className="form-group">
-            <label>Password:</label>
+            <label>{t('cs2.login.passwordLabel')}:</label>
             <input
               type="password"
               name="password"
@@ -107,7 +113,7 @@ function Signup() {
             />
           </div>
           <div className="form-group">
-            <label>Confirm Password:</label>
+            <label>{t('cs2.login.confirmPasswordLabel')}:</label>
             <input
               type="password"
               name="confirmPassword"
@@ -118,11 +124,11 @@ function Signup() {
           </div>
           {error && <p className="error">{error}</p>}
           <button type="submit" disabled={loading}>
-            {loading ? 'Creating account...' : 'Sign Up'}
+            {loading ? t('cs2.login.creatingAccount') : t('cs2.login.signupBtn')}
           </button>
         </form>
         <p>
-          Already have an account? <Link to="/login">Login here</Link>
+          {t('cs2.login.haveAccount')} <Link to="/login">{t('cs2.login.loginHere')}</Link>
         </p>
       </div>
     </div>

@@ -82,7 +82,7 @@ function Login() {
         <h2>{t('cs2.login.heading')}</h2>
         <form onSubmit={handleLogin}>
           <div className="form-group">
-            <label>Email:</label>
+            <label>{t('cs2.login.emailLabel')}:</label>
             <input
               type="email"
               value={email}
@@ -91,7 +91,7 @@ function Login() {
             />
           </div>
           <div className="form-group">
-            <label>Password:</label>
+            <label>{t('cs2.login.passwordLabel')}:</label>
             <input
               type="password"
               value={password}
@@ -101,14 +101,14 @@ function Login() {
           </div>
           {error && <p className="error">{error}</p>}
           <button type="submit" disabled={loading}>
-            {loading ? 'Logging in...' : 'Login'}
+            {loading ? t('cs2.login.loggingIn') : t('cs2.login.loginBtn')}
           </button>
         </form>
         <p>
-          Don't have an account? <Link to="/signup">Sign up here</Link>
+          {t('cs2.login.noAccount')} <Link to="/signup">{t('cs2.login.signupHere')}</Link>
         </p>
         <p>
-          Are you an admin? <Link to="/admin-login">Admin Login</Link>
+          {t('cs2.login.areYouAdmin')} <Link to="/admin-login">{t('cs2.login.adminLoginBtn')}</Link>
         </p>
         <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
           <Link to="/track" style={{ color: '#2563eb', fontWeight: 700 }}>{t('cs2.login.guestTrackLink')}</Link>
