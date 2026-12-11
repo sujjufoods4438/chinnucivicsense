@@ -589,12 +589,22 @@ const HUMAN_STRICT_HINTS = [
   'selfie', 'portrait', 'bride', 'groom', 'bikini', 'maillot', 'swimming trunks',
   'miniskirt', 'gown', 'tuxedo', 'bowtie', 'sunglasses', 'lipstick', 'wig',
   'barbershop', 'face powder', 'academic gown', 'lab coat', 'pajama', 'kimono',
+  'jersey', 't-shirt', 'sweatshirt', 'suit', 'necktie', 'beard', 'military uniform',
 ];
 
 const DOCUMENT_STRICT_HINTS = [
   'certificate', 'diploma', 'passport', 'license', 'id card', 'credit card',
   'web site', 'website', 'menu', 'book jacket', 'comic book', 'crossword puzzle',
-  'scoreboard', 'envelope', 'binder', 'notebook',
+  'scoreboard', 'envelope', 'binder', 'notebook', 'monitor', 'screen', 'laptop',
+  'desktop computer', 'keyboard', 'cellular telephone', 'television',
+];
+
+const NON_CIVIC_OBJECT_HINTS = [
+  'dog', 'cat', 'puppy', 'kitten', 'retriever', 'terrier', 'shepherd', 'poodle',
+  'pug', 'beagle', 'tabby', 'persian', 'siamese', 'bird', 'parrot', 'horse',
+  'pizza', 'burger', 'cheeseburger', 'ice cream', 'cake', 'espresso', 'coffee',
+  'sofa', 'couch', 'bed', 'quilt', 'pillow', 'wardrobe', 'bookcase', 'refrigerator',
+  'microwave', 'bathtub', 'guitar', 'piano', 'violin', 'teddy', 'toy', 'flower',
 ];
 
 export async function classifyCivicContent(predictions = [], file = null, imgElement = null) {
@@ -603,8 +613,8 @@ export async function classifyCivicContent(predictions = [], file = null, imgEle
   const topLabel = safePreds[0]?.className || '';
   const topConf = safePreds[0]?.probability || 0;
 
-  // Score each category from MobileNet predictions (weighted by probability & rank)
-  const categoryScores = {
+  // Score each category from MobileNet predictions + filename (semantic civic score)
+  const semanticScores = {
     garbage: 0,
     pothole: 0,
     water_leak: 0,
@@ -618,10 +628,10 @@ export async function classifyCivicContent(predictions = [], file = null, imgEle
   Object.keys(CATEGORY_KEYWORDS).forEach((catKey) => {
     matchedKeywordsByCat[catKey] = [];
 
-    // 1. Filename signal (strong, unambiguous hint if user named file e.g. "garbage.jpg" or "pothole1.png")
+    // 1. Filename signal
     CATEGORY_KEYWORDS[catKey].forEach((kw) => {
       if (kw.length >= 4 && fileName.includes(kw)) {
-        categoryScores[catKey] += 55;
+        semanticScores[catKey] += 55;
         matchedKeywordsByCat[catKey].push(`file:${kw}`);
       }
     });
@@ -634,7 +644,7 @@ export async function classifyCivicContent(predictions = [], file = null, imgEle
 
       CATEGORY_KEYWORDS[catKey].forEach((kw) => {
         if (labelLower.includes(kw)) {
-          categoryScores[catKey] += Math.round(45 * probWeight * rankBonus);
+          semanticScores[catKey] += Math.round(45 * probWeight * rankBonus);
           if (!matchedKeywordsByCat[catKey].includes(kw)) {
             matchedKeywordsByCat[catKey].push(kw);
           }
@@ -643,7 +653,10 @@ export async function classifyCivicContent(predictions = [], file = null, imgEle
     });
   });
 
-  // 3. Visual canvas pixel profile corroboration / fallback
+  const bestSemanticScore = Math.max(0, ...Object.values(semanticScores));
+
+  // 3. Visual canvas pixel profile corroboration
+  const categoryScores = { ...semanticScores };
   if (imgElement) {
     try {
       const data = getPixelData(imgElement, 128);
@@ -660,28 +673,34 @@ export async function classifyCivicContent(predictions = [], file = null, imgEle
   const ranked = Object.entries(categoryScores).sort(([, a], [, b]) => b - a);
   const [bestType, bestScore] = ranked[0] || ['garbage', 0];
 
-  // Check strict human/document only if top prediction is high-confidence non-civic
+  // Check human / document / non-civic object using MobileNet predictions
+  const top2Labels = safePreds.slice(0, 2).map((p) => (p.className || '').toLowerCase()).join(' ');
   const topLower = topLabel.toLowerCase();
 
-  const humanMatches = HUMAN_STRICT_HINTS.filter((h) => topLower.includes(h));
-  const docMatches = DOCUMENT_STRICT_HINTS.filter((h) => topLower.includes(h));
+  const humanMatches = HUMAN_STRICT_HINTS.filter((h) => top2Labels.includes(h));
+  const docMatches = DOCUMENT_STRICT_HINTS.filter((h) => top2Labels.includes(h));
+  const nonCivicMatches = NON_CIVIC_OBJECT_HINTS.filter((h) => topLower.includes(h));
 
-  const humanScore = humanMatches.length > 0 && topConf > 0.35 ? Math.round(topConf * 100) : 0;
-  const documentScore = docMatches.length > 0 && topConf > 0.45 && bestScore < 40 ? Math.round(topConf * 100) : 0;
+  const humanScore = humanMatches.length > 0 && topConf >= 0.22 ? Math.round(Math.max(55, topConf * 100)) : 0;
+  const documentScore = docMatches.length > 0 && topConf >= 0.25 ? Math.round(Math.max(55, topConf * 100)) : 0;
+  const nonCivicObjScore = nonCivicMatches.length > 0 && topConf >= 0.28 ? Math.round(Math.max(55, topConf * 100)) : 0;
 
-  // Never falsely reject a garbage/civic image because of cardboard/paper keywords
-  const isHuman = humanScore >= 45 && bestScore < 35;
-  const isDocument = documentScore >= 50 && bestScore < 35;
+  const isHuman = humanScore >= 45 && bestSemanticScore < 30;
+  const isDocument = documentScore >= 45 && bestSemanticScore < 30;
+  const isNonCivicObject =
+    (nonCivicObjScore >= 45 && bestSemanticScore < 20) ||
+    (safePreds.length > 0 && bestSemanticScore === 0 && topConf >= 0.45);
 
-  // Determine exact civic type (prefer concrete category over generic 'other')
+  const isCivic = !isHuman && !isDocument && !isNonCivicObject;
+
+  // Determine exact civic type
   const civicType = bestScore >= 12 ? bestType : 'damaged_road';
   const catMeta = getCategoryMeta(civicType);
-  const isCivic = !isHuman && !isDocument;
 
   const civicScore = Math.min(
     99,
     Math.max(
-      isCivic ? 74 : 20,
+      isCivic ? 74 : 15,
       Math.round(58 + Math.min(bestScore, 100) * 0.41)
     )
   );
@@ -689,9 +708,11 @@ export async function classifyCivicContent(predictions = [], file = null, imgEle
   const matchedTerms = (matchedKeywordsByCat[civicType] || []).slice(0, 4);
   let reason = '';
   if (isHuman) {
-    reason = `Portrait/person detected (${humanMatches.join(', ')}). Please upload a civic issue photo.`;
+    reason = `Human/portrait detected (${humanMatches.slice(0, 2).join(', ')}). Please share a real civic issue photo only.`;
   } else if (isDocument) {
-    reason = `Document/screen detected (${docMatches.join(', ')}). Please upload a civic infrastructure photo.`;
+    reason = `Screen/document/device detected (${docMatches.slice(0, 2).join(', ')}). Please share a real civic infrastructure photo only.`;
+  } else if (isNonCivicObject) {
+    reason = `Non-civic image detected (${topLabel ? topLabel.split(',')[0] : nonCivicMatches[0]}). Only civic issue photos (Garbage, Pothole, Water Leak, Streetlight, Open Drain, Damaged Road) are accepted.`;
   } else {
     const cues = matchedTerms.length > 0
       ? `signals: ${matchedTerms.join(', ')}`
@@ -705,6 +726,7 @@ export async function classifyCivicContent(predictions = [], file = null, imgEle
     isCivic,
     isHuman,
     isDocument,
+    isNonCivicObject,
     civicType,
     categoryLabel: catMeta.label,
     civicScore,

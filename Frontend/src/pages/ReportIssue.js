@@ -539,15 +539,18 @@ function ReportIssue() {
           return false;
         }
 
-        if (contentResult.isDocument) {
+        if (contentResult.isDocument || !contentResult.isCivic) {
           setAiResult({
             type: 'invalid_content',
-            confidence: contentResult.documentScore,
+            confidence: contentResult.documentScore || 80,
             reason: contentResult.reason,
             scores: detection.scores,
           });
+          setFormData((prev) => ({ ...prev, issueType: '', title: '', description: '' }));
+          setCivicMatched(false);
+          setCivicConfidence(0);
           setAiDetecting(false);
-          setAiStatusMessage('⚠️ Document/screen detected. Please upload a civic issue photo or provide an override reason.');
+          setAiStatusMessage('🚫 Non-civic photo detected. Please upload a real civic issue photo (Garbage, Pothole, Water Leak, Streetlight, Open Drain, or Damaged Road).');
           return false;
         }
 

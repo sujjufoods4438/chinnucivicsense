@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import * as tf from '@tensorflow/tfjs';
+import * as mobilenet from '@tensorflow-models/mobilenet';
 import { SUPPORTED_LANGUAGES, getSpeechLocale } from '../i18n/cs2Translations';
 import {
   mergeWithLocalIssues,
@@ -10,6 +12,7 @@ import {
   saveSubmittedIssueRecord,
 } from '../utils/civicStore';
 import {
+  detectAIImage,
   classifyCivicContent,
   estimateCivicMetrics,
   computeEvidenceSHA256,
@@ -199,11 +202,30 @@ const AIChatbot = () => {
   const [voiceListening, setVoiceListening] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(false);
 
-  // In-chat Live Camera state
+  // In-chat Live Camera & MobileNet Civic Classifier state
   const [chatCamOpen, setChatCamOpen] = useState(false);
   const [chatCamError, setChatCamError] = useState('');
   const chatVideoRef = useRef(null);
   const chatStreamRef = useRef(null);
+  const chatModelRef = useRef(null);
+
+  // Lazy-load MobileNet V2 when chatbot opens so civic vs non-civic verification runs accurately
+  useEffect(() => {
+    if (!isOpen || chatModelRef.current) return;
+    let active = true;
+    (async () => {
+      try {
+        await tf.ready();
+        const loaded = await mobilenet.load({ version: 2, alpha: 1.0 });
+        if (active) chatModelRef.current = loaded;
+      } catch {
+        // Fallback visual classifier still runs if offline
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
 
   const [savedKey, setSavedKey] = useState(
     () => localStorage.getItem(LOCAL_KEY_STORAGE) || process.env.REACT_APP_GEMINI_API_KEY || ''
@@ -284,7 +306,7 @@ const AIChatbot = () => {
     }
   };
 
-  // Smoothly accept & analyze Camera and Gallery photos directly inside CivicBot 2.0
+  // Accept ONLY REAL CIVIC PHOTOS from Camera or Gallery (rejects screenshots, AI-generated, & non-civic photos)
   const analyzeChatPhoto = async (file, dataUrl, isLiveCamera) => {
     setMessages((prev) => [
       ...prev,
@@ -304,13 +326,58 @@ const AIChatbot = () => {
         img.src = dataUrl;
       });
 
-      const content = await classifyCivicContent([], file, img);
+      // Ensure MobileNet V2 is loaded for accurate civic vs non-civic verification
+      if (!chatModelRef.current) {
+        try {
+          await tf.ready();
+          chatModelRef.current = await mobilenet.load({ version: 2, alpha: 1.0 });
+        } catch {
+          // continue with visual fallback
+        }
+      }
+
+      let predictions = [];
+      if (chatModelRef.current) {
+        try {
+          predictions = await chatModelRef.current.classify(img, 5);
+        } catch {
+          predictions = [];
+        }
+      }
+
+      // 1. Real photo check (blocks screenshots, AI-generated, & stock downloads; allows real smartphone photos like 720x1280)
+      const detection = await detectAIImage(img, file, predictions, { isLiveCamera });
+      if (detection.isScreenshot) {
+        deliverBotReply(
+          `🚫 Screenshot rejected! Please capture a real civic photo with 📷 Camera Photo or pick a real civic photo from 🖼️ Gallery Photo.`
+        );
+        setIsLoading(false);
+        return;
+      }
+      if (!detection.isReal || detection.googleCheck?.isGoogleImage) {
+        deliverBotReply(
+          `🚫 Non-real / AI-generated image rejected (${detection.reason}). Only real civic photos from 📷 Camera or 🖼️ Gallery are accepted.`
+        );
+        setIsLoading(false);
+        return;
+      }
+
+      // 2. Strict Civic Content check (blocks selfies/humans, documents/screens, pets, food, non-civic indoor photos)
+      const content = detection.contentCheck || (await classifyCivicContent(predictions, file, img));
+      if (!content.isCivic) {
+        deliverBotReply(
+          `🚫 Not a civic issue photo: ${content.reason} Please share a real photo of Garbage, Pothole, Water Leak, Streetlight, Open Drain, or Damaged Road!`
+        );
+        setIsLoading(false);
+        return;
+      }
+
       const cat = getCategoryMeta(content.civicType);
       const metric = estimateCivicMetrics(cat.key, img);
       const sha256 = await computeEvidenceSHA256(file);
       const generated = generateCivicReportContent(cat.key, { confidence: content.civicScore });
 
-      const replyText = `✅ ${isLiveCamera ? 'Camera' : 'Gallery'} photo received! Detected ${cat.icon} ${cat.label} (${content.civicScore}% match)${metric ? ` • ${metric.label}: ${metric.value}` : ''}. SHA-256: ${sha256.slice(0, 12)}… Tap below to raise a civic token or keep chatting!`;
+      const replyText = `✅ Verified Real Civic Photo (${isLiveCamera ? 'Camera' : 'Gallery'})! Detected ${cat.icon} ${cat.label} (${content.civicScore}% match)${metric ? ` • ${metric.label}: ${metric.value}` : ''}. SHA-256: ${sha256.slice(0, 12)}… Tap below to raise your Token ID!`;
 
       setMessages((prev) => [
         ...prev,
@@ -327,7 +394,7 @@ const AIChatbot = () => {
       ]);
       if (autoSpeak) speakAloud(replyText, getSpeechLocale(i18n.language));
     } catch {
-      deliverBotReply('Photo added to chat! Tell me about this issue or try capturing another clear shot with 📷 Camera / 🖼️ Gallery.');
+      deliverBotReply('Could not analyze this photo. Please try another clear real civic photo from 📷 Camera or 🖼️ Gallery.');
     } finally {
       setIsLoading(false);
     }
