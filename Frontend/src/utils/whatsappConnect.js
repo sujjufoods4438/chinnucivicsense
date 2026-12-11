@@ -69,6 +69,14 @@ export function buildWhatsAppApiLink(phoneDigits = '', message = '') {
     : `https://api.whatsapp.com/send?text=${encoded}`;
 }
 
+export function buildWhatsAppWebUrl(phoneDigits = '', message = '') {
+  const clean = sanitizePhone(phoneDigits);
+  const encoded = encodeURIComponent(message);
+  return clean
+    ? `https://web.whatsapp.com/send?phone=${clean}&text=${encoded}`
+    : `https://web.whatsapp.com/send?text=${encoded}`;
+}
+
 export function getWhatsAppIntegrationLinks(customPhone = '', customMessage = '') {
   const cfg = getWhatsAppConfig();
   const phone = sanitizePhone(customPhone || cfg.citizenPhone || cfg.helplinePhone);
@@ -80,6 +88,7 @@ export function getWhatsAppIntegrationLinks(customPhone = '', customMessage = ''
     phone,
     waMeLink: buildWhatsAppUrl(phone, message),
     waApiLink: buildWhatsAppApiLink(phone, message),
+    waWebLink: buildWhatsAppWebUrl(phone, message),
     webhookUrl: `${baseApi}/whatsapp/webhook`,
     sendApiUrl: `${baseApi}/whatsapp/send`,
     linkApiUrl: `${baseApi}/whatsapp/link?phone=${phone}&text=${encodeURIComponent(message)}`,

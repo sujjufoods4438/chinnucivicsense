@@ -350,7 +350,33 @@ function WhatsAppConnectCard({ compact = false, onToast }) {
             rel="noreferrer"
             style={{ padding: '6px 10px', borderRadius: '6px', background: '#22c55e', color: '#052e16', fontWeight: 800, fontSize: '11.5px', textDecoration: 'none' }}
           >
-            💬 Open
+            💬 Open App
+          </a>
+        </div>
+        <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '11px', fontWeight: 700, color: '#94a3b8', minWidth: '110px' }}>
+            WhatsApp Web:
+          </span>
+          <input
+            type="text"
+            readOnly
+            value={apiLinks.waWebLink}
+            style={{ flex: 1, minWidth: '180px', padding: '6px 8px', borderRadius: '6px', border: '1px solid #334155', background: '#020617', color: '#a7f3d0', fontSize: '11.5px', fontFamily: 'monospace' }}
+          />
+          <button
+            type="button"
+            onClick={() => copyLink('WhatsApp Web Link', apiLinks.waWebLink)}
+            style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #10b981', background: 'rgba(16,185,129,0.18)', color: '#34d399', fontWeight: 800, fontSize: '11.5px', cursor: 'pointer' }}
+          >
+            📋 Copy
+          </button>
+          <a
+            href={apiLinks.waWebLink}
+            target="_blank"
+            rel="noreferrer"
+            style={{ padding: '6px 10px', borderRadius: '6px', background: '#10b981', color: '#022c22', fontWeight: 800, fontSize: '11.5px', textDecoration: 'none' }}
+          >
+            🌐 Open Web
           </a>
         </div>
         <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>

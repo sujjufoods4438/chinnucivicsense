@@ -17,8 +17,12 @@ router.get('/link', (req, res) => {
   );
   const encoded = encodeURIComponent(text);
   const waApiLink = `https://api.whatsapp.com/send?phone=${digits}&text=${encoded}`;
+  const waWebLink = `https://web.whatsapp.com/send?phone=${digits}&text=${encoded}`;
   const waMeLink = `https://wa.me/${digits}?text=${encoded}`;
 
+  if (req.query.redirect === 'web') {
+    return res.redirect(waWebLink);
+  }
   if (req.query.redirect === '1' || req.query.redirect === 'true') {
     return res.redirect(waApiLink);
   }
@@ -26,6 +30,7 @@ router.get('/link', (req, res) => {
   return res.status(200).json({
     success: true,
     phone: digits,
+    waWebLink,
     waApiLink,
     waMeLink,
     webhookUrl: `${req.protocol}://${req.get('host')}/api/whatsapp/webhook`,
