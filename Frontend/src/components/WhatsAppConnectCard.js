@@ -4,6 +4,7 @@ import {
   getWhatsAppConfig,
   saveWhatsAppConfig,
   getWhatsAppQRUrl,
+  getWhatsAppIntegrationLinks,
   sendWhatsAppMessage,
   sendIssueViaWhatsApp,
   sendIoTAlertViaWhatsApp,
@@ -87,6 +88,18 @@ function WhatsAppConnectCard({ compact = false, onToast }) {
   };
 
   const qrUrl = getWhatsAppQRUrl(config.helplinePhone);
+  const apiLinks = getWhatsAppIntegrationLinks(
+    citizenInput || config.citizenPhone || helplineInput || config.helplinePhone
+  );
+
+  const copyLink = async (label, value) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      notify(`📋 Copied ${label}!`);
+    } catch {
+      notify(`${label}: ${value}`);
+    }
+  };
 
   return (
     <div
@@ -295,6 +308,71 @@ function WhatsAppConnectCard({ compact = false, onToast }) {
               IoT Warnings
             </label>
           </div>
+        </div>
+      </div>
+
+      {/* Generated WhatsApp API Links (Click-to-Chat + Meta Cloud API Webhook) */}
+      <div
+        style={{
+          marginTop: '14px',
+          padding: '14px',
+          borderRadius: '12px',
+          background: 'rgba(15,23,42,0.8)',
+          border: '1px solid rgba(34,197,94,0.35)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '8px',
+        }}
+      >
+        <div style={{ fontWeight: 800, fontSize: '13px', color: '#4ade80' }}>
+          🔗 Live WhatsApp API Links (Website & Chatbot Connect)
+        </div>
+        <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '11px', fontWeight: 700, color: '#94a3b8', minWidth: '110px' }}>
+            WhatsApp API Link:
+          </span>
+          <input
+            type="text"
+            readOnly
+            value={apiLinks.waApiLink}
+            style={{ flex: 1, minWidth: '180px', padding: '6px 8px', borderRadius: '6px', border: '1px solid #334155', background: '#020617', color: '#bbf7d0', fontSize: '11.5px', fontFamily: 'monospace' }}
+          />
+          <button
+            type="button"
+            onClick={() => copyLink('WhatsApp API Link', apiLinks.waApiLink)}
+            style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #22c55e', background: 'rgba(34,197,94,0.18)', color: '#4ade80', fontWeight: 800, fontSize: '11.5px', cursor: 'pointer' }}
+          >
+            📋 Copy
+          </button>
+          <a
+            href={apiLinks.waApiLink}
+            target="_blank"
+            rel="noreferrer"
+            style={{ padding: '6px 10px', borderRadius: '6px', background: '#22c55e', color: '#052e16', fontWeight: 800, fontSize: '11.5px', textDecoration: 'none' }}
+          >
+            💬 Open
+          </a>
+        </div>
+        <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '11px', fontWeight: 700, color: '#94a3b8', minWidth: '110px' }}>
+            Webhook URL:
+          </span>
+          <input
+            type="text"
+            readOnly
+            value={apiLinks.webhookUrl}
+            style={{ flex: 1, minWidth: '180px', padding: '6px 8px', borderRadius: '6px', border: '1px solid #334155', background: '#020617', color: '#bae6fd', fontSize: '11.5px', fontFamily: 'monospace' }}
+          />
+          <button
+            type="button"
+            onClick={() => copyLink('Webhook URL', apiLinks.webhookUrl)}
+            style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #38bdf8', background: 'rgba(56,189,248,0.16)', color: '#38bdf8', fontWeight: 800, fontSize: '11.5px', cursor: 'pointer' }}
+          >
+            📋 Copy
+          </button>
+          <span style={{ fontSize: '11px', color: '#cbd5e1' }}>
+            Token: <code style={{ color: '#fde68a' }}>{apiLinks.verifyToken}</code>
+          </span>
         </div>
       </div>
 

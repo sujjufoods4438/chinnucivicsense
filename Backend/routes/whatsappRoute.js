@@ -7,6 +7,33 @@ const router = express.Router();
  * (and gracefully returns a wa.me deep-link when Cloud API env vars aren't configured).
  */
 
+// 0. Generate WhatsApp API Connect Link (GET /api/whatsapp/link?phone=...&text=...)
+router.get('/link', (req, res) => {
+  const rawPhone = String(req.query.phone || process.env.WHATSAPP_HELPLINE_PHONE || '919999999999');
+  let digits = rawPhone.replace(/[^\d]/g, '');
+  if (digits.length === 10) digits = `91${digits}`;
+  const text = String(
+    req.query.text || 'Hi CivicSense AI 2.0! I want to report or track a civic issue.'
+  );
+  const encoded = encodeURIComponent(text);
+  const waApiLink = `https://api.whatsapp.com/send?phone=${digits}&text=${encoded}`;
+  const waMeLink = `https://wa.me/${digits}?text=${encoded}`;
+
+  if (req.query.redirect === '1' || req.query.redirect === 'true') {
+    return res.redirect(waApiLink);
+  }
+
+  return res.status(200).json({
+    success: true,
+    phone: digits,
+    waApiLink,
+    waMeLink,
+    webhookUrl: `${req.protocol}://${req.get('host')}/api/whatsapp/webhook`,
+    sendApiUrl: `${req.protocol}://${req.get('host')}/api/whatsapp/send`,
+    verifyToken: process.env.WHATSAPP_VERIFY_TOKEN || 'civicsense_2_verify',
+  });
+});
+
 // 1. Meta WhatsApp Webhook Verification (GET /api/whatsapp/webhook)
 router.get('/webhook', (req, res) => {
   const mode = req.query['hub.mode'];

@@ -61,6 +61,32 @@ export function buildWhatsAppUrl(phoneDigits = '', message = '') {
   return clean ? `https://wa.me/${clean}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
 }
 
+export function buildWhatsAppApiLink(phoneDigits = '', message = '') {
+  const clean = sanitizePhone(phoneDigits);
+  const encoded = encodeURIComponent(message);
+  return clean
+    ? `https://api.whatsapp.com/send?phone=${clean}&text=${encoded}`
+    : `https://api.whatsapp.com/send?text=${encoded}`;
+}
+
+export function getWhatsAppIntegrationLinks(customPhone = '', customMessage = '') {
+  const cfg = getWhatsAppConfig();
+  const phone = sanitizePhone(customPhone || cfg.citizenPhone || cfg.helplinePhone);
+  const message =
+    customMessage ||
+    'Hi CivicSense AI 2.0! I want to connect my WhatsApp to report & track civic issues.';
+  const baseApi = String(API_URL || 'https://civicsense-backend-1.onrender.com/api').replace(/\/$/, '');
+  return {
+    phone,
+    waMeLink: buildWhatsAppUrl(phone, message),
+    waApiLink: buildWhatsAppApiLink(phone, message),
+    webhookUrl: `${baseApi}/whatsapp/webhook`,
+    sendApiUrl: `${baseApi}/whatsapp/send`,
+    linkApiUrl: `${baseApi}/whatsapp/link?phone=${phone}&text=${encodeURIComponent(message)}`,
+    verifyToken: 'civicsense_2_verify',
+  };
+}
+
 export function getWhatsAppQRUrl(helplinePhone = '') {
   const cfg = getWhatsAppConfig();
   const target = sanitizePhone(helplinePhone || cfg.helplinePhone);

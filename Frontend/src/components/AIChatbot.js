@@ -23,6 +23,8 @@ import {
   sendIssueViaWhatsApp,
   sendWhatsAppMessage,
   getWhatsAppConfig,
+  saveWhatsAppConfig,
+  getWhatsAppIntegrationLinks,
 } from '../utils/whatsappConnect';
 
 const LOCAL_KEY_STORAGE = 'civicsense_gemini_api_key';
@@ -171,6 +173,11 @@ function buildHumanAndCivicReply(query, langCode = 'en', history = []) {
   const issues = mergeWithLocalIssues(getCityBenchmarkIssues());
   const iot = getCommunityIoT();
 
+  if (q.includes('whatsapp') || q.includes('wa.me') || q.includes('wa link')) {
+    const waLinks = getWhatsAppIntegrationLinks();
+    return `Here is your live CivicSense 2.0 WhatsApp API Link: ${waLinks.waApiLink} — You can also tap the green 💬 WA button in the top bar of this chat to enter your WhatsApp number, copy your custom API link, or open WhatsApp directly!`;
+  }
+
   if (q.includes('noise') || q.includes('clarity') || q.includes('cancel') || q.includes('background') || q.includes('echo')) {
     return `Noise Cancellation & Voice Clarity is built right into CivicBot 2.0! Keep ✨ NC enabled in the top bar — it combines hardware noise suppression, echo cancellation, 115Hz rumble removal, speech-presence boost, compression, and an adaptive noise gate so your 🎙️ Voice Messages sound crisp and clear!`;
   }
@@ -226,6 +233,12 @@ const AIChatbot = () => {
   const { t, i18n } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const [showKeyConfig, setShowKeyConfig] = useState(false);
+  const [showWhatsAppPanel, setShowWhatsAppPanel] = useState(false);
+  const [waPhoneDraft, setWaPhoneDraft] = useState(() => {
+    const cfg = getWhatsAppConfig();
+    return cfg.citizenPhone || cfg.helplinePhone || '';
+  });
+  const [waCopyNotice, setWaCopyNotice] = useState('');
   const [autoSpeak, setAutoSpeak] = useState(true);
 
   // Voice Message Recording & Continuous Hands-Free Voice Conversation state
@@ -1235,18 +1248,12 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
             <div style={{ display: 'flex', gap: '5px', alignItems: 'center' }}>
               <button
                 type="button"
-                onClick={() => {
-                  const cfg = getWhatsAppConfig();
-                  sendWhatsAppMessage({
-                    phone: cfg.helplinePhone || cfg.citizenPhone,
-                    message: 'Hi CivicSense AI 2.0! I am connecting from CivicBot 2.0 to report/track a civic issue.',
-                  });
-                }}
-                title="Open CivicSense 2.0 on WhatsApp"
+                onClick={() => setShowWhatsAppPanel((v) => !v)}
+                title="Generate & Open WhatsApp API Link for CivicSense Chat"
                 style={{
-                  background: '#22c55e',
+                  background: showWhatsAppPanel ? '#16a34a' : '#22c55e',
                   border: 'none',
-                  color: '#052e16',
+                  color: showWhatsAppPanel ? '#fff' : '#052e16',
                   borderRadius: '6px',
                   padding: '4px 7px',
                   cursor: 'pointer',
@@ -1325,6 +1332,97 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
               </button>
             </div>
           </div>
+
+          {showWhatsAppPanel && (() => {
+            const waLinks = getWhatsAppIntegrationLinks(
+              waPhoneDraft,
+              'Hi CivicSense AI 2.0! I am connecting from CivicBot 2.0 to report/track a civic issue.'
+            );
+            return (
+              <div
+                style={{
+                  padding: '10px 12px',
+                  background: '#ecfdf5',
+                  borderBottom: '1px solid #86efac',
+                  fontSize: '11.5px',
+                  color: '#064e3b',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '6px',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontWeight: 800 }}>💬 WhatsApp API Link Generator</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowWhatsAppPanel(false)}
+                    style={{ border: 'none', background: 'transparent', color: '#065f46', cursor: 'pointer', fontWeight: 800 }}
+                  >
+                    ✖
+                  </button>
+                </div>
+                <div style={{ display: 'flex', gap: '5px' }}>
+                  <input
+                    type="tel"
+                    value={waPhoneDraft}
+                    onChange={(e) => setWaPhoneDraft(e.target.value)}
+                    placeholder="Enter WhatsApp number (e.g. 9876543210)"
+                    style={{ flex: 1, padding: '5px 8px', borderRadius: '6px', border: '1px solid #6ee7b7', fontSize: '12px' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      saveWhatsAppConfig({ citizenPhone: waPhoneDraft });
+                      setWaCopyNotice('✅ Saved!');
+                      setTimeout(() => setWaCopyNotice(''), 2500);
+                    }}
+                    style={{ padding: '5px 9px', borderRadius: '6px', border: 'none', background: '#059669', color: '#fff', fontWeight: 700, fontSize: '11.5px', cursor: 'pointer' }}
+                  >
+                    Save
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  readOnly
+                  value={waLinks.waApiLink}
+                  style={{ width: '100%', padding: '5px 7px', borderRadius: '6px', border: '1px solid #a7f3d0', background: '#fff', color: '#065f46', fontSize: '10.5px', fontFamily: 'monospace' }}
+                />
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(waLinks.waApiLink);
+                        setWaCopyNotice('📋 API Link Copied!');
+                      } catch {
+                        setWaCopyNotice('Select & copy the link above');
+                      }
+                      setTimeout(() => setWaCopyNotice(''), 2500);
+                    }}
+                    style={{ flex: 1, padding: '6px', borderRadius: '6px', border: '1px solid #10b981', background: '#fff', color: '#047857', fontWeight: 800, fontSize: '11.5px', cursor: 'pointer' }}
+                  >
+                    📋 Copy API Link
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      sendWhatsAppMessage({
+                        phone: waPhoneDraft,
+                        message:
+                          'Hi CivicSense AI 2.0! I am connecting from CivicBot 2.0 to report/track a civic issue.',
+                      })
+                    }
+                    style={{ flex: 1, padding: '6px', borderRadius: '6px', border: 'none', background: '#16a34a', color: '#fff', fontWeight: 800, fontSize: '11.5px', cursor: 'pointer' }}
+                  >
+                    💬 Open WhatsApp
+                  </button>
+                </div>
+                {waCopyNotice && (
+                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#047857' }}>{waCopyNotice}</div>
+                )}
+              </div>
+            );
+          })()}
 
           {showKeyConfig && (
             <form
