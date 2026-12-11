@@ -77,6 +77,21 @@ export function buildWhatsAppWebUrl(phoneDigits = '', message = '') {
     : `https://web.whatsapp.com/send?text=${encoded}`;
 }
 
+export const WA_BRIDGE_URL =
+  process.env.REACT_APP_WA_BRIDGE_URL || 'http://localhost:5055';
+
+export function getAppRedirectFromWhatsAppUrl(route = '/citizen-dashboard', params = {}) {
+  const origin =
+    typeof window !== 'undefined' ? window.location.origin : 'https://chinnicivic.netlify.app';
+  const cfg = getWhatsAppConfig();
+  const qs = new URLSearchParams({
+    from: 'whatsapp',
+    ...(cfg.citizenPhone ? { wa_phone: cfg.citizenPhone } : {}),
+    ...params,
+  }).toString();
+  return `${origin}${route}?${qs}`;
+}
+
 export function getWhatsAppIntegrationLinks(customPhone = '', customMessage = '') {
   const cfg = getWhatsAppConfig();
   const phone = sanitizePhone(customPhone || cfg.citizenPhone || cfg.helplinePhone);
@@ -84,11 +99,21 @@ export function getWhatsAppIntegrationLinks(customPhone = '', customMessage = ''
     customMessage ||
     'Hi CivicSense AI 2.0! I want to connect my WhatsApp to report & track civic issues.';
   const baseApi = String(API_URL || 'https://civicsense-backend-1.onrender.com/api').replace(/\/$/, '');
+  const appRedirectDashboard = getAppRedirectFromWhatsAppUrl('/citizen-dashboard', { tab: 'whatsapp' });
+  const appRedirectReport = getAppRedirectFromWhatsAppUrl('/report-issue');
+  const appRedirectTrack = getAppRedirectFromWhatsAppUrl('/track');
   return {
     phone,
     waMeLink: buildWhatsAppUrl(phone, message),
     waApiLink: buildWhatsAppApiLink(phone, message),
     waWebLink: buildWhatsAppWebUrl(phone, message),
+    appRedirectDashboard,
+    appRedirectReport,
+    appRedirectTrack,
+    waWebWithReturnLink: buildWhatsAppWebUrl(
+      phone,
+      `CIVIC — Redirect to CivicSense App: ${appRedirectDashboard}`
+    ),
     webhookUrl: `${baseApi}/whatsapp/webhook`,
     sendApiUrl: `${baseApi}/whatsapp/send`,
     linkApiUrl: `${baseApi}/whatsapp/link?phone=${phone}&text=${encodeURIComponent(message)}`,

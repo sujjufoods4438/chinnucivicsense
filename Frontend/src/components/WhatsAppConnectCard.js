@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
 import { QRCodeCanvas } from 'qrcode.react';
 import WhatsAppAIAgent from './WhatsAppAIAgent';
 import {
+  WA_BRIDGE_URL,
   getWhatsAppConfig,
   saveWhatsAppConfig,
   getWhatsAppQRUrl,
@@ -13,12 +15,13 @@ import {
 import {
   mergeWithLocalIssues,
   getCityBenchmarkIssues,
+  saveSubmittedIssueRecord,
   CATEGORY_LIST,
 } from '../utils/civicStore';
 import { getCommunityIoT } from '../utils/civic20Store';
 
-function WhatsAppConnectCard({ compact = false, onToast }) {
-  const [activeView, setActiveView] = useState('agent');
+function WhatsAppConnectCard({ compact = false, onToast, onReportsSynced }) {
+  const [activeView, setActiveView] = useState('bridge');
   const [config, setConfig] = useState(getWhatsAppConfig);
   const [citizenInput, setCitizenInput] = useState(config.citizenPhone || '');
   const [helplineInput, setHelplineInput] = useState(config.helplinePhone || '919999999999');
@@ -26,6 +29,101 @@ function WhatsAppConnectCard({ compact = false, onToast }) {
   const [quickStreet, setQuickStreet] = useState('MG Road, Benz Circle');
   const [quickNote, setQuickNote] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
+
+  // Real WhatsApp / WhatsApp Web Linked-Device Bridge status (port 5055)
+  const [bridge, setBridge] = useState({
+    reachable: false,
+    status: 'checking',
+    qr: '',
+    connectedPhone: '',
+    connectedName: '',
+    reportsCount: 0,
+    recentReports: [],
+    activityLog: [],
+  });
+
+  useEffect(() => {
+    let mounted = true;
+    const pollBridge = async () => {
+      try {
+        const res = await axios.get(`${WA_BRIDGE_URL}/status`, { timeout: 2500 });
+        if (!mounted || !res.data?.success) return;
+        const data = res.data;
+        setBridge({
+          reachable: true,
+          status: data.status || 'connecting',
+          qr: data.qr || '',
+          connectedPhone: data.connectedPhone || '',
+          connectedName: data.connectedName || '',
+          reportsCount: data.reportsCount || 0,
+          recentReports: data.recentReports || [],
+          activityLog: data.activityLog || [],
+        });
+
+        // Auto-save linked WhatsApp number & sync any real WhatsApp photo reports into civicStore
+        if (data.status === 'connected' && data.connectedPhone) {
+          const cur = getWhatsAppConfig();
+          if (cur.citizenPhone !== data.connectedPhone) {
+            const nextCfg = saveWhatsAppConfig({ citizenPhone: data.connectedPhone });
+            setConfig(nextCfg);
+            setCitizenInput(nextCfg.citizenPhone);
+          }
+        }
+
+        if (Array.isArray(data.recentReports) && data.recentReports.length > 0) {
+          const existing = mergeWithLocalIssues([]);
+          const existingTokens = new Set(existing.map((i) => String(i.tokenId || '').toUpperCase()));
+          const user = (() => {
+            try {
+              return JSON.parse(localStorage.getItem('user') || '{}');
+            } catch {
+              return {};
+            }
+          })();
+          let addedCount = 0;
+          data.recentReports.forEach((rep) => {
+            if (rep.tokenId && !existingTokens.has(String(rep.tokenId).toUpperCase())) {
+              saveSubmittedIssueRecord({
+                tokenId: rep.tokenId,
+                issueType: rep.issueType,
+                title: rep.title,
+                description: rep.description,
+                location: { streetName: rep.location, area: 'WhatsApp Linked Device', city: 'Vijayawada' },
+                priority: rep.priority,
+                imagePreview: rep.imagePreview || null,
+                evidenceHash: rep.evidenceHash,
+                user,
+              });
+              addedCount += 1;
+            }
+          });
+          if (addedCount > 0 && onReportsSynced) {
+            onReportsSynced(addedCount);
+          }
+        }
+      } catch {
+        if (mounted) {
+          setBridge((prev) => ({ ...prev, reachable: false, status: 'offline' }));
+        }
+      }
+    };
+
+    pollBridge();
+    const timer = setInterval(pollBridge, 2500);
+    return () => {
+      mounted = false;
+      clearInterval(timer);
+    };
+  }, [onReportsSynced]);
+
+  const handleDisconnectBridge = async () => {
+    try {
+      await axios.post(`${WA_BRIDGE_URL}/disconnect`, {}, { timeout: 4000 });
+      notify('🔄 Disconnected Linked Device — generating a fresh WhatsApp QR code...');
+    } catch {
+      notify('⚠️ WhatsApp Bridge is not reachable on localhost:5055');
+    }
+  };
 
   const notify = (msg) => {
     setStatusMsg(msg);
@@ -134,51 +232,274 @@ function WhatsAppConnectCard({ compact = false, onToast }) {
             color: config.citizenPhone ? '#4ade80' : '#fbbf24',
           }}
         >
-          {config.citizenPhone ? `🟢 Connected (+${config.citizenPhone})` : '⚡ Ready — Link Your Number'}
+          {bridge.status === 'connected'
+            ? `🟢 Real WhatsApp Linked (+${bridge.connectedPhone})`
+            : config.citizenPhone
+              ? `🟢 Number Linked (+${config.citizenPhone})`
+              : '⚡ Ready — Link WhatsApp'}
         </span>
       </div>
 
-      {/* Mode Switcher: Interactive WhatsApp AI Option Agent vs Connect/QR/API Links */}
+      {/* Mode Switcher: Real WhatsApp / WA Web Bridge vs Simulator vs Quick Links */}
       <div style={{ display: 'flex', gap: '8px', marginBottom: '14px', flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          onClick={() => setActiveView('bridge')}
+          style={{
+            flex: 1,
+            minWidth: '175px',
+            padding: '9px 12px',
+            borderRadius: '10px',
+            border: activeView === 'bridge' ? '1px solid #22c55e' : '1px solid rgba(148,163,184,0.28)',
+            background: activeView === 'bridge' ? 'linear-gradient(135deg, #16a34a, #22c55e)' : 'rgba(15,23,42,0.7)',
+            color: activeView === 'bridge' ? '#052e16' : '#cbd5e1',
+            fontWeight: 900,
+            fontSize: '12px',
+            cursor: 'pointer',
+          }}
+        >
+          📱 Real WhatsApp / WA Web Link
+        </button>
         <button
           type="button"
           onClick={() => setActiveView('agent')}
           style={{
             flex: 1,
-            minWidth: '180px',
+            minWidth: '175px',
             padding: '9px 12px',
             borderRadius: '10px',
-            border: activeView === 'agent' ? '1px solid #22c55e' : '1px solid rgba(148,163,184,0.28)',
-            background: activeView === 'agent' ? 'linear-gradient(135deg, #16a34a, #22c55e)' : 'rgba(15,23,42,0.7)',
-            color: activeView === 'agent' ? '#052e16' : '#cbd5e1',
+            border: activeView === 'agent' ? '1px solid #10b981' : '1px solid rgba(148,163,184,0.28)',
+            background: activeView === 'agent' ? 'linear-gradient(135deg, #059669, #34d399)' : 'rgba(15,23,42,0.7)',
+            color: activeView === 'agent' ? '#022c22' : '#cbd5e1',
             fontWeight: 900,
-            fontSize: '12.5px',
+            fontSize: '12px',
             cursor: 'pointer',
           }}
         >
-          🤖 WhatsApp AI Agent (Select Options)
+          🤖 CivicSense AI Option Agent
         </button>
         <button
           type="button"
           onClick={() => setActiveView('connect')}
           style={{
             flex: 1,
-            minWidth: '180px',
+            minWidth: '175px',
             padding: '9px 12px',
             borderRadius: '10px',
             border: activeView === 'connect' ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.28)',
             background: activeView === 'connect' ? 'linear-gradient(135deg, #0284c7, #38bdf8)' : 'rgba(15,23,42,0.7)',
             color: activeView === 'connect' ? '#082f49' : '#cbd5e1',
             fontWeight: 900,
-            fontSize: '12.5px',
+            fontSize: '12px',
             cursor: 'pointer',
           }}
         >
-          🔗 WhatsApp Web, QR & Cloud API Links
+          🔗 Redirect URLs & Cloud API
         </button>
       </div>
 
-      {activeView === 'agent' ? (
+      {activeView === 'bridge' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          {/* Real WhatsApp / WhatsApp Web -> Website Redirect Banner */}
+          <div
+            style={{
+              padding: '16px',
+              borderRadius: '12px',
+              background: 'rgba(15,23,42,0.82)',
+              border: '1px solid rgba(34,197,94,0.4)',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
+              gap: '16px',
+              alignItems: 'center',
+            }}
+          >
+            {/* Left: Real WhatsApp Linked-Device QR (or Connected Badge) */}
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', textAlign: 'center' }}>
+              {bridge.status === 'connected' ? (
+                <div
+                  style={{
+                    padding: '18px',
+                    borderRadius: '12px',
+                    background: 'rgba(16,185,129,0.16)',
+                    border: '1px solid #10b981',
+                    width: '100%',
+                  }}
+                >
+                  <div style={{ fontSize: '30px' }}>🟢</div>
+                  <div style={{ fontWeight: 900, fontSize: '15px', color: '#4ade80', marginTop: '4px' }}>
+                    WhatsApp Linked to CivicSense!
+                  </div>
+                  <div style={{ fontSize: '12.5px', color: '#e2e8f0', marginTop: '4px' }}>
+                    +{bridge.connectedPhone} ({bridge.connectedName})
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleDisconnectBridge}
+                    style={{
+                      marginTop: '10px',
+                      padding: '6px 12px',
+                      borderRadius: '8px',
+                      border: '1px solid #ef4444',
+                      background: 'rgba(239,68,68,0.16)',
+                      color: '#fca5a5',
+                      fontWeight: 800,
+                      fontSize: '11.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    🔌 Unlink / New QR
+                  </button>
+                </div>
+              ) : bridge.reachable && bridge.qr ? (
+                <>
+                  <div style={{ background: '#fff', padding: '10px', borderRadius: '12px', boxShadow: '0 6px 20px rgba(0,0,0,0.4)' }}>
+                    <QRCodeCanvas value={bridge.qr} size={172} />
+                  </div>
+                  <div style={{ fontSize: '11.5px', color: '#86efac', fontWeight: 800 }}>
+                    📱 Scan with WhatsApp → Linked Devices → Link a Device
+                  </div>
+                </>
+              ) : (
+                <div
+                  style={{
+                    padding: '16px',
+                    borderRadius: '12px',
+                    background: 'rgba(245,158,11,0.14)',
+                    border: '1px solid #f59e0b',
+                    width: '100%',
+                    fontSize: '12px',
+                    color: '#fde68a',
+                  }}
+                >
+                  <div style={{ fontWeight: 800, marginBottom: '4px' }}>
+                    {bridge.reachable ? '⏳ Generating Real WhatsApp QR Code...' : '⚠️ Local WhatsApp Bridge Offline'}
+                  </div>
+                  <div>
+                    {bridge.reachable
+                      ? 'Please wait 2 seconds for your scannable QR code.'
+                      : 'Start Backend/whatsapp-bridge (node bridge.js) to scan & run directly inside real WhatsApp Web.'}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Right: How WhatsApp Web Connects & Redirects Straight to This Website */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12.5px', color: '#cbd5e1', lineHeight: 1.5 }}>
+              <div style={{ fontWeight: 900, fontSize: '14px', color: '#4ade80' }}>
+                🔄 Connect & Redirect Through WhatsApp Web Only
+              </div>
+              <div>
+                <strong>1.</strong> Scan the QR code using <strong>WhatsApp → Linked Devices</strong> (works simultaneously with <strong>WhatsApp Web</strong>!).
+              </div>
+              <div>
+                <strong>2.</strong> Open <strong>WhatsApp Web</strong> (<code>web.whatsapp.com</code>) → open your chat & type <strong><code>CIVIC</code></strong>, <strong><code>MENU</code></strong>, or <strong><code>OPEN APP</code></strong>.
+              </div>
+              <div>
+                <strong>3.</strong> Reply <strong>1</strong> & send a real photo inside WhatsApp Web, or click the <strong>CivicSense Redirect Link</strong> WhatsApp replies with to jump straight back into your web app!
+              </div>
+
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
+                <a
+                  href="https://web.whatsapp.com"
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{
+                    padding: '8px 12px',
+                    borderRadius: '8px',
+                    background: '#22c55e',
+                    color: '#052e16',
+                    fontWeight: 900,
+                    fontSize: '12px',
+                    textDecoration: 'none',
+                  }}
+                >
+                  🌐 Open WhatsApp Web
+                </a>
+                <button
+                  type="button"
+                  onClick={() => copyLink('WhatsApp → CivicSense Redirect URL', apiLinks.appRedirectDashboard)}
+                  style={{
+                    padding: '8px 12px',
+                    borderRadius: '8px',
+                    border: '1px solid #38bdf8',
+                    background: 'rgba(56,189,248,0.16)',
+                    color: '#7dd3fc',
+                    fontWeight: 800,
+                    fontSize: '12px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  📋 Copy App Redirect Link
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Direct Redirect Links Box (For Pasting / Triggering from WhatsApp Web) */}
+          <div
+            style={{
+              padding: '12px 14px',
+              borderRadius: '12px',
+              background: 'rgba(15,23,42,0.72)',
+              border: '1px solid rgba(56,189,248,0.32)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '7px',
+            }}
+          >
+            <div style={{ fontWeight: 800, fontSize: '12.5px', color: '#7dd3fc' }}>
+              🚀 WhatsApp Web → CivicSense App Deep Redirect Links
+            </div>
+            {[
+              { label: 'Dashboard Redirect', url: apiLinks.appRedirectDashboard },
+              { label: 'Report Issue Redirect', url: apiLinks.appRedirectReport },
+              { label: 'Send in WA Web', url: apiLinks.waWebWithReturnLink },
+            ].map((row) => (
+              <div key={row.label} style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '11px', fontWeight: 700, color: '#94a3b8', minWidth: '130px' }}>
+                  {row.label}:
+                </span>
+                <input
+                  type="text"
+                  readOnly
+                  value={row.url}
+                  style={{ flex: 1, minWidth: '180px', padding: '5px 8px', borderRadius: '6px', border: '1px solid #334155', background: '#020617', color: '#e2e8f0', fontSize: '11px', fontFamily: 'monospace' }}
+                />
+                <button
+                  type="button"
+                  onClick={() => copyLink(row.label, row.url)}
+                  style={{ padding: '5px 9px', borderRadius: '6px', border: '1px solid #38bdf8', background: 'rgba(56,189,248,0.16)', color: '#7dd3fc', fontWeight: 800, fontSize: '11px', cursor: 'pointer' }}
+                >
+                  📋 Copy
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {/* Live WhatsApp-to-Website Sync Log */}
+          {bridge.reachable && (bridge.activityLog.length > 0 || bridge.recentReports.length > 0) && (
+            <div
+              style={{
+                padding: '12px 14px',
+                borderRadius: '12px',
+                background: 'rgba(2,6,23,0.7)',
+                border: '1px solid rgba(148,163,184,0.22)',
+                fontSize: '11.5px',
+                color: '#cbd5e1',
+              }}
+            >
+              <div style={{ fontWeight: 800, color: '#4ade80', marginBottom: '6px' }}>
+                📡 Live WhatsApp → Website Activity ({bridge.reportsCount} synced token{bridge.reportsCount === 1 ? '' : 's'})
+              </div>
+              {bridge.activityLog.slice(0, 5).map((item, idx) => (
+                <div key={idx} style={{ padding: '2px 0', borderBottom: '1px solid rgba(148,163,184,0.1)' }}>
+                  <span style={{ color: '#64748b', fontFamily: 'monospace' }}>[{item.time}]</span> {item.message}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : activeView === 'agent' ? (
         <WhatsAppAIAgent
           phone={citizenInput || config.citizenPhone || helplineInput || config.helplinePhone}
           onToast={notify}

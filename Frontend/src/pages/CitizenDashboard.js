@@ -29,7 +29,7 @@ import {
 } from '../utils/civic20Store';
 import CivicSense2Hub from './CivicSense2Hub';
 import WhatsAppConnectCard from '../components/WhatsAppConnectCard';
-import { sendIssueViaWhatsApp } from '../utils/whatsappConnect';
+import { sendIssueViaWhatsApp, saveWhatsAppConfig } from '../utils/whatsappConnect';
 
 // Fix for default marker icons in Leaflet
 delete L.Icon.Default.prototype._getIconUrl;
@@ -55,7 +55,14 @@ const PRIORITY_META = {
 
 function CitizenDashboard() {
   const location = useLocation();
-  const initialTab = new URLSearchParams(location.search).get('tab') === 'community' ? 'community' : 'mine';
+  const initialParams = new URLSearchParams(location.search);
+  const rawTab = initialParams.get('tab');
+  const initialTab =
+    rawTab === 'community'
+      ? 'community'
+      : rawTab === 'whatsapp' || rawTab === 'cs2_whatsapp'
+        ? 'cs2_whatsapp'
+        : 'mine';
 
   const [issues, setIssues] = useState([]);
   const [error, setError] = useState('');
@@ -161,9 +168,65 @@ function CitizenDashboard() {
 
   useEffect(() => {
     if (!token) {
-      navigate('/login');
+      const target = `${location.pathname}${location.search}`;
+      navigate(`/login?redirect=${encodeURIComponent(target)}`);
       return;
     }
+
+    const params = new URLSearchParams(location.search);
+    const tabParam = params.get('tab');
+    if (tabParam === 'whatsapp' || tabParam === 'cs2_whatsapp') {
+      setActiveTab('cs2_whatsapp');
+    } else if (tabParam === 'community') {
+      setActiveTab('community');
+    } else if (tabParam === 'mine') {
+      setActiveTab('mine');
+    }
+
+    if (params.get('from') === 'whatsapp') {
+      const waPhone = params.get('wa_phone');
+      if (waPhone) {
+        saveWhatsAppConfig({ citizenPhone: waPhone });
+      }
+      const waToken = params.get('wa_token');
+      if (waToken) {
+        const existing = mergeWithLocalIssues([]);
+        const alreadySaved = existing.some(
+          (i) => String(i.tokenId || '').toUpperCase() === waToken.toUpperCase()
+        );
+        if (!alreadySaved) {
+          const catKey = params.get('wa_cat') || 'garbage';
+          const street = params.get('wa_loc') || 'WhatsApp Web Location';
+          const prio = params.get('wa_prio') || 'high';
+          const meta = getCategoryMeta(catKey);
+          const storedUser = (() => {
+            try {
+              return JSON.parse(localStorage.getItem('user') || '{}');
+            } catch {
+              return {};
+            }
+          })();
+          saveSubmittedIssueRecord({
+            tokenId: waToken,
+            issueType: meta.key,
+            title: `${meta.label} at ${street} (WhatsApp Web)`,
+            description: `Redirected & synced directly from WhatsApp Web (+${waPhone || 'Citizen'}).`,
+            location: { streetName: street, area: 'WhatsApp Web Redirect', city: 'Vijayawada' },
+            priority: prio,
+            user: storedUser,
+          });
+        }
+        setNotification(`🟢 Redirected from WhatsApp Web! Token ${waToken} is live on your CivicSense Dashboard.`);
+      } else {
+        setNotification(
+          `🟢 Redirected from WhatsApp Web${waPhone ? ` (+${waPhone})` : ''} — Connected to CivicSense AI 2.0!`
+        );
+      }
+    }
+  }, [token, location.pathname, location.search, navigate]);
+
+  useEffect(() => {
+    if (!token) return;
 
     fetchUserIssues();
 
@@ -454,7 +517,10 @@ function CitizenDashboard() {
 
         {/* Native Embedded CivicSense 2.0 Workspace Tabs inside Main Website */}
         {activeTab === 'cs2_whatsapp' ? (
-          <WhatsAppConnectCard onToast={(m) => setNotification(m)} />
+          <WhatsAppConnectCard
+            onToast={(m) => setNotification(m)}
+            onReportsSynced={() => fetchUserIssues()}
+          />
         ) : activeTab.startsWith('cs2_') ? (
           <CivicSense2Hub
             embedded

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import axios from 'axios';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { API_BASE_URL, API_URL } from '../config';
 import { getLoginLockout, recordLoginAttempt } from '../utils/civic20Store';
@@ -14,6 +14,11 @@ function Login() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const redirectParam = new URLSearchParams(location.search).get('redirect');
+  const fromWhatsApp =
+    Boolean(redirectParam && redirectParam.includes('from=whatsapp')) ||
+    new URLSearchParams(location.search).get('from') === 'whatsapp';
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -43,7 +48,7 @@ function Login() {
           recordLoginAttempt(true);
           localStorage.setItem('token', response.data.token);
           localStorage.setItem('user', JSON.stringify(response.data.user));
-          navigate('/citizen-dashboard');
+          navigate(redirectParam || '/citizen-dashboard');
           return;
         }
       } catch (err) {
@@ -80,6 +85,22 @@ function Login() {
           <LanguageSelector />
         </div>
         <h2>{t('cs2.login.heading')}</h2>
+        {fromWhatsApp && (
+          <div
+            style={{
+              marginBottom: '12px',
+              padding: '9px 12px',
+              borderRadius: '8px',
+              background: '#ecfdf5',
+              border: '1px solid #10b981',
+              color: '#065f46',
+              fontSize: '12.5px',
+              fontWeight: 700,
+            }}
+          >
+            💬 Redirected from WhatsApp Web — sign in once to open your linked CivicSense Dashboard!
+          </div>
+        )}
         <form onSubmit={handleLogin}>
           <div className="form-group">
             <label>{t('cs2.login.emailLabel')}:</label>

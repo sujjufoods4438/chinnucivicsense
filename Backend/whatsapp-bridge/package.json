@@ -1,0 +1,15 @@
+{
+  "name": "civicsense-whatsapp-bridge",
+  "version": "1.0.0",
+  "description": "Real WhatsApp Linked-Device AI Agent Bridge for CivicSense AI 2.0",
+  "main": "bridge.js",
+  "scripts": {
+    "start": "node bridge.js"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.16",
+    "cors": "^2.8.5",
+    "express": "^4.18.2",
+    "pino": "^9.6.0"
+  }
+}
