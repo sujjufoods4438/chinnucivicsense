@@ -478,6 +478,7 @@ function ReportIssue() {
             setCivicConfidence(0);
             setContentCheckResult(null);
             setAiDetecting(false);
+            setSuccess('');
             setAiStatusMessage(`🚫 Rejected by Gemini Vision: ${geminiAnalysis.fakeReason || 'Fake / AI-generated / Screenshot image'}`);
             return false;
           }
@@ -502,11 +503,13 @@ function ReportIssue() {
             setCivicConfidence(0);
             setContentCheckResult(null);
             setAiDetecting(false);
+            setSuccess('');
             setAiStatusMessage(`🚫 ${rejectMsg}`);
             return false;
           }
 
           if (geminiAnalysis.isCivic) {
+            refinedWithModelRef.current = true;
             const cleanType = VALID_ISSUE_TYPES.includes(geminiAnalysis.issueType)
               ? geminiAnalysis.issueType
               : 'garbage';
@@ -636,10 +639,15 @@ function ReportIssue() {
             reason: contentResult.reason,
             scores: detection.scores,
           });
-          setFormData((prev) => ({ ...prev, issueType: '', title: '', description: '' }));
+          setFormData((prev) => ({ ...prev, image: null, issueType: '', title: '', description: '' }));
+          setPreviewSrc(null);
+          setImageDataUrl(null);
+          setPhotoSource(null);
+          setCapturedAt(null);
           setCivicMatched(false);
           setCivicConfidence(0);
           setAiDetecting(false);
+          setSuccess('');
           setAiStatusMessage(`🚫 ${contentResult.reason}`);
           return false;
         }
@@ -651,10 +659,15 @@ function ReportIssue() {
             reason: contentResult.reason,
             scores: detection.scores,
           });
-          setFormData((prev) => ({ ...prev, issueType: '', title: '', description: '' }));
+          setFormData((prev) => ({ ...prev, image: null, issueType: '', title: '', description: '' }));
+          setPreviewSrc(null);
+          setImageDataUrl(null);
+          setPhotoSource(null);
+          setCapturedAt(null);
           setCivicMatched(false);
           setCivicConfidence(0);
           setAiDetecting(false);
+          setSuccess('');
           setAiStatusMessage('🚫 Non-civic photo detected. Please upload a real civic issue photo (Garbage, Pothole, Water Leak, Streetlight, Open Drain, or Damaged Road).');
           return false;
         }
@@ -850,8 +863,8 @@ function ReportIssue() {
       const url = URL.createObjectURL(file);
       setPreviewSrc(url);
       stopCamera();
-      setAiStatusMessage('📷 Real-time photo captured! Running AI civic classification...');
-      setSuccess('✅ Real-time live camera photo captured and verified.');
+      setAiStatusMessage('📷 Real-time photo captured! Running Gemini Vision & civic verification...');
+      setSuccess('');
     } catch (err) {
       console.error('Capture failed', err);
       setCameraError('Failed to capture real-time photo. Please try again.');

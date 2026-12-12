@@ -656,11 +656,12 @@ const CATEGORY_KEYWORDS = {
 
 const HUMAN_STRICT_HINTS = [
   'selfie', 'portrait', 'person', 'face', 'bride', 'groom', 'bikini', 'maillot', 'swimming trunks',
-  'miniskirt', 'gown', 'tuxedo', 'bowtie', 'sunglasses', 'eyeglasses', 'lipstick', 'wig',
+  'miniskirt', 'gown', 'tuxedo', 'bowtie', 'bolo tie', 'lanyard', 'sunglasses', 'eyeglasses', 'lipstick', 'wig',
   'barbershop', 'face powder', 'academic gown', 'lab coat', 'pajama', 'kimono',
   'jersey', 't-shirt', 'sweatshirt', 'polo', 'hoodie', 'suit', 'necktie', 'beard',
   'military uniform', 'cardigan', 'trench coat', 'seat belt', 'oxygen mask', 'stethoscope',
-  'classroom', 'lecture', 'auditorium', 'library',
+  'headphones', 'earphones', 'microphone', 'backpack', 'cowboy hat', 'baseball cap', 'sombrero',
+  'classroom', 'lecture', 'auditorium', 'library', 'electric fan', 'ceiling fan', 'window shade',
 ];
 
 const DOCUMENT_STRICT_HINTS = [
@@ -800,13 +801,13 @@ export async function classifyCivicContent(predictions = [], file = null, imgEle
   const isDocument = documentScore >= 50 && bestSemanticScore < 35;
   const isNonCivicObject =
     (nonCivicObjScore >= 50 && bestSemanticScore < 25) ||
-    (safePreds.length > 0 && bestSemanticScore === 0 && !isHuman && !isDocument && topConf >= 0.5 && bestScore < 18);
+    (safePreds.length > 0 && bestSemanticScore === 0 && !isHuman && !isDocument && bestScore < 22);
 
-  const isCivic = !isHuman && !isDocument && !isNonCivicObject;
+  const isCivic = !isHuman && !isDocument && !isNonCivicObject && (bestSemanticScore > 0 || bestScore >= 18);
 
-  // Determine exact civic type
-  const civicType = bestScore >= 12 ? bestType : 'damaged_road';
-  const catMeta = getCategoryMeta(civicType);
+  // Determine exact civic type (never blindly fall back to damaged_road without civic signal)
+  const civicType = bestScore >= 12 ? bestType : 'other';
+  const catMeta = getCategoryMeta(civicType === 'other' ? 'garbage' : civicType);
 
   const civicScore = Math.min(
     99,

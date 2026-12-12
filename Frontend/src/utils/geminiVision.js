@@ -45,10 +45,10 @@ function readBlobAsBase64(file) {
 
 const FORENSIC_CIVIC_PROMPT = `You are a strict forensic municipal civic-issue image inspector. Examine this photo carefully and return ONLY valid raw JSON (no markdown, no code fences):
 {
-  "isRealPhoto": true or false (false if AI-generated, synthetic, screenshot, cartoon, illustration, poster, or heavily edited fake),
-  "isAIOrFake": true or false (true if AI-generated, CGI, screenshot of a phone/PC, poster/infographic, or web-downloaded fake),
-  "isHumanOrSelfie": true or false (true if the main subject is a person/selfie/face/portrait or indoor room/classroom),
-  "isCivic": true or false (true ONLY if it clearly shows an outdoor civic issue: garbage, pothole, road_crack, streetlight, water_leak, open_drain, or damaged_road),
+  "isRealPhoto": true or false (false if AI-generated, synthetic, app/browser/phone screenshot, monitor photo, cartoon, illustration, poster, or heavily edited fake; NOTE: a small dark "CIVICSENSE LIVE" corner timestamp badge stamped onto a real outdoor camera photo is allowed and still a real photo),
+  "isAIOrFake": true or false (true if AI-generated, CGI, screenshot of a phone/PC UI, photo of a monitor/screen, poster/infographic, or web-downloaded fake),
+  "isHumanOrSelfie": true or false (true if the main subject is a person/selfie/face/portrait or an indoor room/office/classroom),
+  "isCivic": true or false (true ONLY if it clearly shows an outdoor municipal civic issue: garbage, pothole, road_crack, streetlight, water_leak, open_drain, or damaged_road),
   "fakeReason": "short clear reason if rejected, else empty string",
   "issueType": "one of [garbage, pothole, road_crack, streetlight, water_leak, open_drain, damaged_road] or other",
   "title": "concise municipal title naming the civic issue",
