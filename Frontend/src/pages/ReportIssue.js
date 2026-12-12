@@ -448,12 +448,20 @@ function ReportIssue() {
           setGoogleCheckResult(detection.googleCheck);
         }
 
-        // 2. Gemini Vision Fake/AI + Civic Verification runs FIRST when API key is configured
+        // 2. Gemini Vision Fake/AI + Anti-Spoof + Civic Verification runs FIRST when API key is configured
         let geminiOutcome = null;
+        const activeGeminiKey = getConfiguredGeminiKey();
         try {
-          if (getConfiguredGeminiKey()) {
-            setAiStatusMessage('✨ Running Gemini Vision fake-photo & civic issue analysis...');
-            geminiOutcome = await inspectCivicPhotoWithGemini({ file: fileToUse });
+          if (activeGeminiKey) {
+            setAiStatusMessage(
+              isLiveCam
+                ? '✨ Running Gemini Vision live-camera anti-spoof & fake-image check...'
+                : '✨ Running Gemini Vision fake-photo & civic issue analysis...'
+            );
+            geminiOutcome = await inspectCivicPhotoWithGemini({
+              file: fileToUse,
+              isLiveCamera: isLiveCam,
+            });
           }
         } catch (geminiErr) {
           console.warn('Gemini unavailable, falling back to local classifier:', geminiErr);
@@ -461,12 +469,15 @@ function ReportIssue() {
 
         if (geminiOutcome?.analyzed && geminiOutcome.analysis) {
           const geminiAnalysis = geminiOutcome.analysis;
-          if (geminiAnalysis.isAIOrFake || geminiAnalysis.isRealPhoto === false) {
+          const isSpoofFlag =
+            geminiAnalysis.spoofType &&
+            !['none', 'selfie_or_indoor', 'non_civic'].includes(geminiAnalysis.spoofType);
+          if (geminiAnalysis.isAIOrFake || geminiAnalysis.isRealPhoto === false || isSpoofFlag) {
             setAiResult({
               type: 'ai_generated',
-              confidence: 95,
-              reason: geminiAnalysis.fakeReason || 'Gemini Vision detected AI-generated, screenshot, or fake imagery.',
-              rejectionReasons: [geminiAnalysis.fakeReason || 'Gemini Vision flagged fake/AI-generated/screenshot image'],
+              confidence: 96,
+              reason: geminiAnalysis.fakeReason || 'Gemini Vision detected AI-generated, screen spoof, or fake imagery.',
+              rejectionReasons: [geminiAnalysis.fakeReason || `Gemini Vision flagged ${geminiAnalysis.spoofType || 'fake/AI-generated/screen'} image`],
               scores: detection.scores,
             });
             setFormData((prev) => ({ ...prev, image: null, issueType: '', title: '', description: '' }));
@@ -479,7 +490,7 @@ function ReportIssue() {
             setContentCheckResult(null);
             setAiDetecting(false);
             setSuccess('');
-            setAiStatusMessage(`🚫 Rejected by Gemini Vision: ${geminiAnalysis.fakeReason || 'Fake / AI-generated / Screenshot image'}`);
+            setAiStatusMessage(`🚫 Rejected by Gemini Vision: ${geminiAnalysis.fakeReason || 'Fake / AI-generated / Screen spoof image'}`);
             return false;
           }
 

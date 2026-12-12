@@ -481,10 +481,11 @@ const AIChatbot = () => {
       // 0. Run Gemini Vision verification first if API key is configured
       const chatApiKey = getConfiguredGeminiKey(savedKeyRef.current);
       if (chatApiKey) {
-        const geminiRes = await inspectCivicPhotoWithGemini({ file, dataUrl, explicitKey: chatApiKey });
+        const geminiRes = await inspectCivicPhotoWithGemini({ file, dataUrl, explicitKey: chatApiKey, isLiveCamera });
         if (geminiRes?.analyzed && geminiRes.analysis) {
           const g = geminiRes.analysis;
-          if (g.isAIOrFake || g.isRealPhoto === false) {
+          const isSpoofFlag = g.spoofType && !['none', 'selfie_or_indoor', 'non_civic'].includes(g.spoofType);
+          if (g.isAIOrFake || g.isRealPhoto === false || isSpoofFlag) {
             deliverBotReply(
               `🚫 Rejected by Gemini Vision: ${g.fakeReason || 'Fake, AI-generated, or screenshot image detected.'} Please send a real civic photo from 📷 Camera or 🖼️ Gallery.`
             );
