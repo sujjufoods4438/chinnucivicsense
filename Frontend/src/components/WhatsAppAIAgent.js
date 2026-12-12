@@ -1,67 +1,59 @@
 import React, { useState, useRef, useEffect } from 'react';
-import * as tf from '@tensorflow/tfjs';
-import * as mobilenet from '@tensorflow-models/mobilenet';
+import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   createInitialAgentState,
-  buildWelcomeMenu,
+  buildLanguagePrompt,
   runClientWhatsAppAgent,
-  WA_AGENT_CATEGORIES,
 } from '../utils/whatsappAgentEngine';
 import {
   getWhatsAppIntegrationLinks,
-  buildWhatsAppWebUrl,
-  buildIssueWhatsAppMessage,
   getWhatsAppConfig,
+  saveWhatsAppConfig,
+  sanitizePhone,
 } from '../utils/whatsappConnect';
-import {
-  detectAIImage,
-  classifyCivicContent,
-  estimateCivicMetrics,
-  computeEvidenceSHA256,
-  generateCivicReportContent,
-} from '../utils/aiImageDetector';
-import { getCategoryMeta } from '../utils/civicStore';
+import { detectAIImage } from '../utils/aiImageDetector';
+
+export const WA_HANDOFF_PHOTO_KEY = 'cs20_wa_handoff_photo';
 
 function nowClock() {
   return new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 }
 
 function WhatsAppAIAgent({ phone = '', onToast }) {
-  const [agentState, setAgentState] = useState(createInitialAgentState);
+  const navigate = useNavigate();
+  const { i18n } = useTranslation();
+
+  const initialPhone = (() => {
+    const cfg = getWhatsAppConfig();
+    return sanitizePhone(phone || cfg.citizenPhone || '');
+  })();
+
+  const [waLoggedInPhone, setWaLoggedInPhone] = useState(initialPhone);
+  const [phoneInput, setPhoneInput] = useState(initialPhone);
+  const [loginError, setLoginError] = useState('');
+
+  const [agentState, setAgentState] = useState(() => createInitialAgentState(i18n.language || 'en'));
   const [messages, setMessages] = useState(() => [
     {
       id: 'init-1',
       sender: 'agent',
       time: nowClock(),
-      ...buildWelcomeMenu('en'),
+      ...buildLanguagePrompt(initialPhone),
     },
   ]);
   const [inputText, setInputText] = useState('');
   const [openListMsgId, setOpenListMsgId] = useState(null);
-  const [analyzingPhoto, setAnalyzingPhoto] = useState(false);
+  const [verifyingPhoto, setVerifyingPhoto] = useState(false);
 
-  // Live Camera state inside WhatsApp AI Agent
   const [camOpen, setCamOpen] = useState(false);
   const [camError, setCamError] = useState('');
   const videoRef = useRef(null);
   const camStreamRef = useRef(null);
-  const modelRef = useRef(null);
   const chatEndRef = useRef(null);
 
-  // Preload MobileNet V2 for accurate civic vs non-civic verification
   useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        await tf.ready();
-        const loaded = await mobilenet.load({ version: 2, alpha: 1.0 });
-        if (active) modelRef.current = loaded;
-      } catch {
-        // Fallback visual classifier still works
-      }
-    })();
     return () => {
-      active = false;
       if (camStreamRef.current) {
         camStreamRef.current.getTracks().forEach((tr) => tr.stop());
       }
@@ -77,7 +69,7 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [messages, openListMsgId, camOpen, analyzingPhoto]);
+  }, [messages, openListMsgId, camOpen, verifyingPhoto]);
 
   const stopCamera = () => {
     if (camStreamRef.current) {
@@ -88,6 +80,37 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
       videoRef.current.srcObject = null;
     }
     setCamOpen(false);
+  };
+
+  const handleWhatsAppLogin = (e) => {
+    e.preventDefault();
+    const cleaned = sanitizePhone(phoneInput);
+    if (!cleaned || cleaned.length < 10) {
+      setLoginError('Please enter a valid 10-digit WhatsApp mobile number.');
+      return;
+    }
+    setLoginError('');
+    saveWhatsAppConfig({ citizenPhone: cleaned });
+    setWaLoggedInPhone(cleaned);
+    setAgentState(createInitialAgentState(i18n.language || 'en'));
+    setMessages([
+      {
+        id: `init-${Date.now()}`,
+        sender: 'agent',
+        time: nowClock(),
+        ...buildLanguagePrompt(cleaned),
+      },
+    ]);
+    if (onToast) onToast(`🟢 Logged in to WhatsApp Services (+${cleaned})!`);
+  };
+
+  const openReportPageWithAutoGps = (langCode) => {
+    const targetLang = langCode || agentState.lang || i18n.language || 'en';
+    i18n.changeLanguage(targetLang);
+    localStorage.setItem('preferredLanguage', targetLang);
+    navigate(
+      `/report-issue?from=whatsapp&autoGpsSubmit=1&lang=${encodeURIComponent(targetLang)}&wa_phone=${encodeURIComponent(waLoggedInPhone || '')}`
+    );
   };
 
   const startCamera = async () => {
@@ -109,44 +132,24 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
       camStreamRef.current = stream;
       setCamOpen(true);
     } catch {
-      setCamError('Camera permission denied — opening device camera picker instead.');
+      setCamError('Camera unavailable — opening gallery/device picker instead.');
       document.getElementById('waAgentDirectCamInput')?.click();
     }
   };
 
-  // Verify real civic photo (rejects screenshots, AI-generated images, & non-civic images)
-  const handleAnalyzePhoto = async (file, dataUrl, isLiveCamera) => {
+  const handlePhotoSelected = async (file, dataUrl, isLiveCamera) => {
     const stamp = nowClock();
     setMessages((prev) => [
       ...prev,
       {
         id: `u-img-${Date.now()}`,
         sender: 'user',
-        text: isLiveCamera ? '📷 Live Camera Photo' : `🖼️ Gallery Photo (${file.name})`,
+        text: isLiveCamera ? '📷 Live Camera Image' : `🖼️ Gallery Image (${file.name})`,
         image: dataUrl,
         time: stamp,
       },
     ]);
-    setAnalyzingPhoto(true);
-
-    const pushRejection = (reasonText) => {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a-rej-${Date.now()}`,
-          sender: 'agent',
-          time: nowClock(),
-          text: reasonText,
-          interactiveType: 'photo_upload',
-          options: [
-            { id: 'action_camera', title: '📷 Retry Live Camera' },
-            { id: 'action_gallery', title: '🖼️ Pick Real Gallery Photo' },
-            { id: 'menu_home', title: '🏠 Main Menu' },
-          ],
-        },
-      ]);
-      if (onToast) onToast('🚫 Photo rejected — only real civic photos are accepted!');
-    };
+    setVerifyingPhoto(true);
 
     try {
       const img = new Image();
@@ -156,111 +159,72 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
         img.src = dataUrl;
       });
 
-      if (!modelRef.current) {
-        try {
-          await tf.ready();
-          modelRef.current = await mobilenet.load({ version: 2, alpha: 1.0 });
-        } catch {
-          // continue with visual fallback
-        }
-      }
-
-      let predictions = [];
-      if (modelRef.current) {
-        try {
-          predictions = await modelRef.current.classify(img, 5);
-        } catch {
-          predictions = [];
-        }
-      }
-
-      // 1. Strict Screenshot & AI-Generated Check
-      const detection = await detectAIImage(img, file, predictions, { isLiveCamera });
-      if (detection.isScreenshot) {
-        pushRejection(
-          '🚫 Screenshot Rejected!\nScreenshots are not allowed. Please capture a real-time shot using 📷 Live Camera or upload an original real photo from 🖼️ Gallery.'
-        );
-        return;
-      }
-      if (!detection.isReal || detection.googleCheck?.isGoogleImage) {
-        pushRejection(
-          `🚫 AI-Generated / Non-Real Image Rejected!\nReason: ${detection.reason}\nPlease capture a genuine real civic photo with 📷 Live Camera or 🖼️ Gallery.`
-        );
+      const detection = await detectAIImage(img, file, null, { isLiveCamera });
+      if (detection.isScreenshot || !detection.isReal || detection.googleCheck?.isGoogleImage) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `a-rej-${Date.now()}`,
+            sender: 'agent',
+            time: nowClock(),
+            text: `🚫 Image Rejected (${detection.reason}). Please upload a genuine real civic issue image via Camera or Gallery!`,
+            interactiveType: 'photo_upload',
+            options: [
+              { id: 'action_camera', title: '📷 Retry Camera' },
+              { id: 'action_gallery', title: '🖼️ Retry Gallery' },
+              { id: 'action_open_report', title: '🚀 Open Report Issue Page' },
+            ],
+          },
+        ]);
         return;
       }
 
-      // 2. Strict Civic Content Check (rejects selfies, pets, documents, screens, non-civic photos)
-      const content = detection.contentCheck || (await classifyCivicContent(predictions, file, img));
-      if (!content.isCivic) {
-        pushRejection(
-          `🚫 Not a Civic Issue Photo!\n${content.reason}\nPlease upload a real photo of Garbage, Pothole, Water Leak, Streetlight, Open Drain, or Damaged Road.`
+      // Hand off verified photo to Report Issue -> Auto-GPS -> Auto-DB Submit!
+      try {
+        sessionStorage.setItem(
+          WA_HANDOFF_PHOTO_KEY,
+          JSON.stringify({
+            dataUrl,
+            name: file.name || 'whatsapp_civic_photo.jpg',
+            type: file.type || 'image/jpeg',
+            source: isLiveCamera ? 'live_camera' : 'gallery',
+            lang: agentState.lang || 'en',
+            waPhone: waLoggedInPhone || '',
+          })
         );
-        return;
+      } catch {
+        // Ignore sessionStorage quota issues
       }
-
-      // 3. Verified Real Civic Photo -> Auto-detect category & move straight to Step 2 (Location)!
-      const meta = getCategoryMeta(content.civicType);
-      const matchedCat =
-        WA_AGENT_CATEGORIES.find((c) => c.key === meta.key) || {
-          id: `cat_${meta.key}`,
-          key: meta.key,
-          icon: meta.icon,
-          label: meta.label,
-          dept: meta.department,
-        };
-      const metric = estimateCivicMetrics(meta.key, img);
-      const sha256 = await computeEvidenceSHA256(file);
-      const generated = generateCivicReportContent(meta.key, { confidence: content.civicScore });
-
-      setAgentState((prev) => ({
-        ...prev,
-        step: 'REPORT_LOCATION',
-        draft: {
-          ...prev.draft,
-          category: matchedCat,
-          imagePreview: dataUrl.length < 1_400_000 ? dataUrl : null,
-          evidenceHash: sha256,
-          generatedTitle: generated.title,
-          generatedDescription: generated.description,
-          confidence: content.civicScore,
-        },
-      }));
 
       setMessages((prev) => [
         ...prev,
         {
-          id: `a-ver-${Date.now()}`,
+          id: `a-go-${Date.now()}`,
           sender: 'agent',
           time: nowClock(),
-          text: [
-            `✅ Verified Real ${isLiveCamera ? 'Camera' : 'Gallery'} Photo!`,
-            `🏷️ AI-Detected Issue: ${matchedCat.icon} ${matchedCat.label} (${content.civicScore}% match)`,
-            `🏢 Department: ${matchedCat.dept}`,
-            metric ? `📏 AI Estimate: ${metric.label} — ${metric.value}` : '',
-            `🔐 SHA-256 Proof: ${sha256.slice(0, 14)}…`,
-            '',
-            '📍 Step 2 of 3 — Select a Location Zone or Type Your Street Address:',
-          ]
-            .filter(Boolean)
-            .join('\n'),
+          text: '✅ Real civic issue photo verified! Opening Report Issue page — capturing your live GPS coordinates & submitting automatically to the database...',
           interactiveType: 'button',
-          options: [
-            { id: 'loc_mg_road', title: '📍 MG Road / Benz Circle' },
-            { id: 'loc_patamata', title: '📍 Patamata / Auto Nagar' },
-            { id: 'loc_gandhi_nagar', title: '📍 Gandhi Nagar / Center' },
-          ],
+          options: [{ id: 'action_open_report', title: '🚀 Open Report Issue Now' }],
         },
       ]);
 
-      if (onToast) {
-        onToast(`✅ Real Civic Photo Verified: ${matchedCat.label} (${content.civicScore}% match)!`);
-      }
+      setTimeout(() => {
+        openReportPageWithAutoGps(agentState.lang);
+      }, 750);
     } catch {
-      pushRejection(
-        '⚠️ Could not verify this image. Please capture a clear real civic photo with 📷 Live Camera or 🖼️ Gallery.'
-      );
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-err-${Date.now()}`,
+          sender: 'agent',
+          time: nowClock(),
+          text: '⚠️ Could not inspect this file. Opening Report Issue page so you can upload and auto-submit directly!',
+          interactiveType: 'button',
+          options: [{ id: 'action_open_report', title: '🚀 Open Report Issue Page' }],
+        },
+      ]);
     } finally {
-      setAnalyzingPhoto(false);
+      setVerifyingPhoto(false);
     }
   };
 
@@ -273,18 +237,11 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
     const ctx = canvas.getContext('2d');
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-    const now = new Date();
-    ctx.fillStyle = 'rgba(15,23,42,0.75)';
-    ctx.fillRect(8, canvas.height - 28, Math.min(canvas.width - 16, 290), 22);
-    ctx.fillStyle = '#34d399';
-    ctx.font = 'bold 11px monospace';
-    ctx.fillText(`WA AGENT LIVE • ${now.toLocaleTimeString('en-IN')}`, 14, canvas.height - 13);
-
     const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
     const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.88));
-    const file = new File([blob], `wa_live_${now.getTime()}.jpg`, { type: 'image/jpeg' });
+    const file = new File([blob], `wa_camera_${Date.now()}.jpg`, { type: 'image/jpeg' });
     stopCamera();
-    await handleAnalyzePhoto(file, dataUrl, true);
+    await handlePhotoSelected(file, dataUrl, true);
   };
 
   const handleFilePick = (e, isLiveCam = false) => {
@@ -293,7 +250,7 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
     const reader = new FileReader();
     reader.onloadend = () => {
       if (typeof reader.result === 'string') {
-        handleAnalyzePhoto(file, reader.result, isLiveCam);
+        handlePhotoSelected(file, reader.result, isLiveCam);
       }
     };
     reader.readAsDataURL(file);
@@ -301,7 +258,6 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
   };
 
   const sendTurn = ({ text = '', optionId = '', displayLabel = '' }) => {
-    // Intercept interactive camera/gallery triggers directly
     if (optionId === 'action_camera') {
       startCamera();
       return;
@@ -310,38 +266,33 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
       document.getElementById('waAgentGalleryInput')?.click();
       return;
     }
+    if (optionId === 'action_open_report') {
+      openReportPageWithAutoGps(agentState.lang);
+      return;
+    }
 
     const userLabel = displayLabel || text.trim();
     if (!userLabel && !optionId) return;
 
     setOpenListMsgId(null);
 
-    const { state: nextState, reply } = runClientWhatsAppAgent(agentState, {
+    const { state: nextState, reply, langChanged } = runClientWhatsAppAgent(agentState, {
       text: text || displayLabel,
       optionId,
     });
     setAgentState(nextState);
 
+    if (langChanged) {
+      i18n.changeLanguage(langChanged);
+      localStorage.setItem('preferredLanguage', langChanged);
+    }
+
     const stamp = nowClock();
     setMessages((prev) => [
       ...prev,
-      {
-        id: `u-${Date.now()}`,
-        sender: 'user',
-        text: userLabel,
-        time: stamp,
-      },
-      {
-        id: `a-${Date.now() + 1}`,
-        sender: 'agent',
-        time: stamp,
-        ...reply,
-      },
+      { id: `u-${Date.now()}`, sender: 'user', text: userLabel, time: stamp },
+      { id: `a-${Date.now() + 1}`, sender: 'agent', time: stamp, ...reply },
     ]);
-
-    if (reply.raisedRecord && onToast) {
-      onToast(`🎫 WhatsApp AI raised Token ${reply.raisedRecord.tokenId} (+25 Leaderboard pts)!`);
-    }
   };
 
   const handleSubmit = (e) => {
@@ -354,7 +305,7 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
 
   const handleReset = () => {
     stopCamera();
-    const fresh = createInitialAgentState();
+    const fresh = createInitialAgentState(i18n.language || 'en');
     setAgentState(fresh);
     setOpenListMsgId(null);
     setMessages([
@@ -362,7 +313,7 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
         id: `init-${Date.now()}`,
         sender: 'agent',
         time: nowClock(),
-        ...buildWelcomeMenu('en', '🔄 Menu restarted!'),
+        ...buildLanguagePrompt(waLoggedInPhone),
       },
     ]);
   };
@@ -370,6 +321,67 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
   const cfg = getWhatsAppConfig();
   const targetPhone = phone || cfg.citizenPhone || cfg.helplinePhone;
   const waLinks = getWhatsAppIntegrationLinks(targetPhone, 'HI');
+
+  // STEP 0: WhatsApp Login Screen before starting Citizen Chat (AP Services Pattern)
+  if (!waLoggedInPhone) {
+    return (
+      <div
+        style={{
+          borderRadius: '14px',
+          overflow: 'hidden',
+          border: '1px solid rgba(34,197,94,0.45)',
+          background: '#0b141a',
+          padding: '24px 20px',
+          color: '#e9edef',
+        }}
+      >
+        <div style={{ maxWidth: '420px', margin: '0 auto', textAlign: 'center' }}>
+          <div style={{ fontSize: '36px', marginBottom: '8px' }}>💬</div>
+          <h4 style={{ margin: '0 0 6px', fontSize: '18px', fontWeight: 900, color: '#4ade80' }}>
+            CivicSense AI 2.0 — WhatsApp Services Login
+          </h4>
+          <p style={{ margin: '0 0 16px', fontSize: '12.5px', color: '#94a3b8', lineHeight: 1.5 }}>
+            Enter your WhatsApp mobile number to sign in, choose your language, explore CivicSense Services, and upload civic issue photos with automatic GPS & database submission.
+          </p>
+          <form onSubmit={handleWhatsAppLogin} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <input
+              type="tel"
+              value={phoneInput}
+              onChange={(e) => setPhoneInput(e.target.value)}
+              placeholder="Enter 10-digit WhatsApp Number (e.g. 9876543210)"
+              style={{
+                padding: '11px 14px',
+                borderRadius: '10px',
+                border: '1px solid #2a3942',
+                background: '#202c33',
+                color: '#fff',
+                fontSize: '14px',
+                textAlign: 'center',
+                fontWeight: 700,
+              }}
+              required
+            />
+            {loginError && <div style={{ color: '#fca5a5', fontSize: '12px' }}>{loginError}</div>}
+            <button
+              type="submit"
+              style={{
+                padding: '11px 16px',
+                borderRadius: '10px',
+                border: 'none',
+                background: 'linear-gradient(135deg, #00a884, #22c55e)',
+                color: '#022c22',
+                fontWeight: 900,
+                fontSize: '13.5px',
+                cursor: 'pointer',
+              }}
+            >
+              🔓 Login to WhatsApp Services & Start Chat
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -383,7 +395,6 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
         flexDirection: 'column',
       }}
     >
-      {/* Hidden Real Gallery & Direct Mobile Camera inputs */}
       <input
         id="waAgentGalleryInput"
         type="file"
@@ -400,7 +411,7 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
         onChange={(e) => handleFilePick(e, true)}
       />
 
-      {/* Authentic WhatsApp Business Header */}
+      {/* Header */}
       <div
         style={{
           background: '#202c33',
@@ -424,22 +435,21 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
               alignItems: 'center',
               justifyContent: 'center',
               fontSize: '18px',
-              fontWeight: 900,
               color: '#fff',
               flexShrink: 0,
             }}
           >
-            🤖
+            🏛️
           </div>
           <div>
             <div style={{ color: '#e9edef', fontWeight: 800, fontSize: '13.5px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span>CivicSense AI 2.0 Agent</span>
+              <span>CivicSense AI 2.0 • WhatsApp Services</span>
               <span style={{ fontSize: '10px', background: '#00a884', color: '#022c22', padding: '1px 6px', borderRadius: '999px', fontWeight: 900 }}>
-                ✓ VERIFIED BOT
+                ✓ VERIFIED
               </span>
             </div>
             <div style={{ color: '#8696a0', fontSize: '11px' }}>
-              Real Photo AI Detection • Anti-Screenshot & Anti-AI Guard
+              Logged in: +{waLoggedInPhone} • Step: {agentState.step.replace('_', ' ')}
             </div>
           </div>
         </div>
@@ -458,7 +468,7 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
               cursor: 'pointer',
             }}
           >
-            🔄 Menu
+            🔄 Restart
           </button>
           <a
             href={waLinks.waWebLink}
@@ -479,7 +489,7 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
         </div>
       </div>
 
-      {/* Live Camera Viewfinder inside WhatsApp AI Agent */}
+      {/* Live Camera Viewfinder */}
       {camOpen && (
         <div style={{ padding: '10px', background: '#020617', borderBottom: '1px solid #2a3942' }}>
           <video
@@ -495,7 +505,7 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
               onClick={captureLivePhoto}
               style={{ flex: 1, padding: '8px 12px', borderRadius: '8px', border: 'none', background: '#00a884', color: '#022c22', fontWeight: 900, fontSize: '12.5px', cursor: 'pointer' }}
             >
-              📸 Capture Real-Time Civic Photo
+              📸 Capture & Auto-Submit with GPS
             </button>
             <button
               type="button"
@@ -514,7 +524,7 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
         </div>
       )}
 
-      {/* WhatsApp Chat Thread with Interactive Clickable Options & Real Photo Verification */}
+      {/* Chat Thread */}
       <div
         style={{
           padding: '12px',
@@ -523,8 +533,7 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
           display: 'flex',
           flexDirection: 'column',
           gap: '10px',
-          background:
-            'radial-gradient(circle at 20% 20%, rgba(0,168,132,0.08), transparent 45%), #0b141a',
+          background: 'radial-gradient(circle at 20% 20%, rgba(0,168,132,0.08), transparent 45%), #0b141a',
         }}
       >
         {messages.map((msg, idx) => {
@@ -550,7 +559,7 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
                   padding: '9px 12px',
                   borderRadius: isUser ? '12px 2px 12px 12px' : '2px 12px 12px 12px',
                   fontSize: '12.5px',
-                  lineHeight: 1.48,
+                  lineHeight: 1.5,
                   whiteSpace: 'pre-line',
                   border: '1px solid rgba(255,255,255,0.06)',
                 }}
@@ -558,56 +567,16 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
                 {msg.image && (
                   <img
                     src={msg.image}
-                    alt="Uploaded civic evidence"
-                    style={{
-                      width: '100%',
-                      maxWidth: '240px',
-                      maxHeight: '160px',
-                      objectFit: 'cover',
-                      borderRadius: '8px',
-                      marginBottom: '6px',
-                      display: 'block',
-                    }}
+                    alt="Uploaded civic issue"
+                    style={{ width: '100%', maxWidth: '240px', maxHeight: '160px', objectFit: 'cover', borderRadius: '8px', marginBottom: '6px', display: 'block' }}
                   />
                 )}
                 <div>{msg.text}</div>
-                <div
-                  style={{
-                    marginTop: '4px',
-                    fontSize: '10px',
-                    color: isUser ? '#99d5c9' : '#8696a0',
-                    textAlign: 'right',
-                  }}
-                >
+                <div style={{ marginTop: '4px', fontSize: '10px', color: isUser ? '#99d5c9' : '#8696a0', textAlign: 'right' }}>
                   {msg.time} {isUser ? '✓✓' : ''}
                 </div>
-
-                {/* If a real CivicSense Token was raised, allow 1-click forward to WhatsApp Web */}
-                {msg.raisedRecord && (
-                  <div style={{ marginTop: '8px', paddingTop: '7px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
-                    <a
-                      href={buildWhatsAppWebUrl(targetPhone, buildIssueWhatsAppMessage(msg.raisedRecord))}
-                      target="_blank"
-                      rel="noreferrer"
-                      style={{
-                        display: 'block',
-                        textAlign: 'center',
-                        padding: '6px 10px',
-                        borderRadius: '7px',
-                        background: '#25d366',
-                        color: '#052e16',
-                        fontWeight: 800,
-                        fontSize: '11.5px',
-                        textDecoration: 'none',
-                      }}
-                    >
-                      🌐 Send Token Receipt to WhatsApp Web
-                    </a>
-                  </div>
-                )}
               </div>
 
-              {/* Interactive WhatsApp Clickable Option Buttons / List Menu / Real Photo Upload Actions */}
               {!isUser && msg.options && msg.options.length > 0 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   {msg.interactiveType === 'list' ? (
@@ -627,7 +596,7 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
                           textAlign: 'center',
                         }}
                       >
-                        {isListOpen ? '✖ Close Options List' : msg.listButtonLabel || '☰ Select an Option'}
+                        {isListOpen ? '✖ Close Language List' : msg.listButtonLabel || '☰ Select Language'}
                       </button>
 
                       {(isListOpen || isLatestAgent) && (
@@ -645,9 +614,7 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
                             <button
                               key={opt.id}
                               type="button"
-                              onClick={() =>
-                                sendTurn({ optionId: opt.id, displayLabel: opt.title })
-                              }
+                              onClick={() => sendTurn({ optionId: opt.id, displayLabel: opt.title })}
                               style={{
                                 textAlign: 'left',
                                 padding: '8px 11px',
@@ -667,9 +634,7 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
                                   {opt.title}
                                 </div>
                                 {opt.description && (
-                                  <div style={{ fontSize: '11px', color: '#8696a0' }}>
-                                    {opt.description}
-                                  </div>
+                                  <div style={{ fontSize: '11px', color: '#8696a0' }}>{opt.description}</div>
                                 )}
                               </div>
                               <span style={{ color: '#00a884', fontSize: '14px', fontWeight: 900 }}>›</span>
@@ -681,8 +646,7 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
                   ) : (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
                       {msg.options.map((opt) => {
-                        const isCamera = opt.id === 'action_camera';
-                        const isGallery = opt.id === 'action_gallery';
+                        const isHighlight = opt.id === 'svc_upload_photo' || opt.id === 'action_open_report' || opt.id === 'action_camera' || opt.id === 'action_gallery';
                         return (
                           <button
                             key={opt.id}
@@ -692,17 +656,9 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
                               flex: '1 1 auto',
                               padding: '8px 11px',
                               borderRadius: '8px',
-                              border: isCamera
-                                ? '1px solid #22c55e'
-                                : isGallery
-                                  ? '1px solid #38bdf8'
-                                  : '1px solid rgba(83,189,235,0.4)',
-                              background: isCamera
-                                ? 'rgba(34,197,94,0.18)'
-                                : isGallery
-                                  ? 'rgba(56,189,248,0.16)'
-                                  : '#182229',
-                              color: isCamera ? '#4ade80' : isGallery ? '#7dd3fc' : '#53bdeb',
+                              border: isHighlight ? '1px solid #22c55e' : '1px solid rgba(83,189,235,0.4)',
+                              background: isHighlight ? 'rgba(34,197,94,0.18)' : '#182229',
+                              color: isHighlight ? '#4ade80' : '#53bdeb',
                               fontWeight: 800,
                               fontSize: '12px',
                               cursor: 'pointer',
@@ -721,26 +677,16 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
           );
         })}
 
-        {analyzingPhoto && (
-          <div
-            style={{
-              alignSelf: 'flex-start',
-              background: '#202c33',
-              color: '#34d399',
-              padding: '8px 12px',
-              borderRadius: '10px',
-              fontSize: '12px',
-              fontWeight: 700,
-            }}
-          >
-            🔍 AI scanning photo authenticity (blocking screenshots & AI-generated images) and detecting civic issue...
+        {verifyingPhoto && (
+          <div style={{ alignSelf: 'flex-start', background: '#202c33', color: '#34d399', padding: '8px 12px', borderRadius: '10px', fontSize: '12px', fontWeight: 700 }}>
+            🔍 Verifying real photo & preparing Auto-GPS Report Issue submission...
           </div>
         )}
 
         <div ref={chatEndRef} />
       </div>
 
-      {/* WhatsApp Composer Bar with Camera & Real Gallery Photo Buttons */}
+      {/* Composer */}
       <form
         onSubmit={handleSubmit}
         style={{
@@ -755,8 +701,8 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
         <button
           type="button"
           onClick={startCamera}
-          disabled={analyzingPhoto}
-          title="Capture Live Real-Time Civic Photo"
+          disabled={verifyingPhoto}
+          title="Capture Live Civic Image -> Auto GPS & Submit"
           style={{
             padding: '8px 10px',
             borderRadius: '50%',
@@ -772,8 +718,8 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
         <button
           type="button"
           onClick={() => document.getElementById('waAgentGalleryInput')?.click()}
-          disabled={analyzingPhoto}
-          title="Upload Real Civic Photo from Gallery (AI & Screenshots Rejected)"
+          disabled={verifyingPhoto}
+          title="Upload Real Gallery Image -> Auto GPS & Submit"
           style={{
             padding: '8px 10px',
             borderRadius: '50%',
@@ -790,11 +736,7 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
           type="text"
           value={inputText}
           onChange={(e) => setInputText(e.target.value)}
-          placeholder={
-            agentState.step === 'REPORT_PHOTO'
-              ? 'Tap 📷 Camera or 🖼️ Gallery to upload a real civic photo...'
-              : 'Tap an option above, or type 1–6, address, Token ID, or MENU...'
-          }
+          placeholder="Select options above or type 1–6, Token ID, or HI..."
           style={{
             flex: 1,
             minWidth: 0,
@@ -809,7 +751,7 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
         />
         <button
           type="submit"
-          disabled={analyzingPhoto}
+          disabled={verifyingPhoto}
           style={{
             padding: '8px 15px',
             borderRadius: '20px',

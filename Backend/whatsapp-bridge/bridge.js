@@ -94,31 +94,71 @@ function getSession(jid) {
   return s;
 }
 
-function buildMainMenuText(lang = 'en', banner = '') {
-  const titleByLang = {
-    en: '🏛️ *CivicSense AI 2.0 — Live WhatsApp Agent*',
-    te: '🏛️ *CivicSense AI 2.0 — లైవ్ వాట్సాప్ ఏజెంట్*',
-    hi: '🏛️ *CivicSense AI 2.0 — लाइव व्हाट्सएप एजेंट*',
-    ta: '🏛️ *CivicSense AI 2.0 — நேரலை வாட்ஸ்அப் ஏஜென்ட்*',
-    kn: '🏛️ *CivicSense AI 2.0 — ಲೈವ್ ವಾಟ್ಸಾಪ್ ಏಜೆಂಟ್*',
-    mr: '🏛️ *CivicSense AI 2.0 — लाईव्ह व्हॉट्सॲप एजंट*',
+function buildLanguageMenuText(phoneDigits = '') {
+  return [
+    `🙏 *Welcome to CivicSense AI 2.0 WhatsApp Services* (+${phoneDigits || 'Citizen'})!`,
+    '',
+    '1️⃣ *Step 1: Please select your preferred language first (Reply 1–6):*',
+    '*1* — English',
+    '*2* — తెలుగు (Telugu)',
+    '*3* — हिन्दी (Hindi)',
+    '*4* — தமிழ் (Tamil)',
+    '*5* — ಕನ್ನಡ (Kannada)',
+    '*6* — मराठी (Marathi)',
+  ].join('\n');
+}
+
+function buildMainMenuText(lang = 'en', banner = '', phoneDigits = '') {
+  const aboutByLang = {
+    en: {
+      title: '🏛️ *CivicSense AI 2.0 — Civic Services*',
+      about: 'CivicSense AI lets you upload real civic photos, auto-capture live GPS, submit directly to the Municipal Database, track Token IDs & monitor IoT alerts.',
+      opts: [
+        '*1* — 📸 Upload Civic Issue Image (Auto-GPS & Submit)',
+        '*2* — 🎫 Track My Civic Tokens',
+        '*3* — 📡 Smart City IoT Alerts',
+        '*4* — 🚨 Emergency Helplines',
+        '*5* — 🌐 Change Language',
+        '*6* — 🚀 Open CivicSense Web App',
+      ],
+    },
+    te: {
+      title: '🏛️ *సివిక్‌సెన్స్ AI 2.0 — పౌర సేవలు*',
+      about: 'నిజమైన ఫోటోలు అప్‌లోడ్ చేసి, ఆటోమేటిక్ GPS లోకేషన్‌తో మునిసిపల్ డేటాబేస్‌కు ఫిర్యాదు పంపండి & టోకెన్ ట్రాక్ చేయండి.',
+      opts: [
+        '*1* — 📸 పౌర సమస్య ఫోటో అప్‌లోడ్ (Auto-GPS & Submit)',
+        '*2* — 🎫 నా టోకెన్ స్టేటస్ ట్రాక్ చేయండి',
+        '*3* — 📡 స్మార్ట్ సిటీ IoT అలర్ట్స్',
+        '*4* — 🚨 అత్యవసర సహాయం',
+        '*5* — 🌐 భాష మార్చండి',
+        '*6* — 🚀 వెబ్ అప్లికేషన్ తెరవండి',
+      ],
+    },
+    hi: {
+      title: '🏛️ *सिविकसेंस AI 2.0 — नागरिक सेवाएँ*',
+      about: 'असली फ़ोटो अपलोड करें, लाइव GPS स्वतः कैप्चर करें और सीधे म्युनिसिपल डेटाबेस में शिकायत दर्ज कर टोकन ट्रैक करें।',
+      opts: [
+        '*1* — 📸 समस्या की फ़ोटो अपलोड करें (Auto-GPS & Submit)',
+        '*2* — 🎫 टोकन स्थिति ट्रैक करें',
+        '*3* — 📡 स्मार्ट सिटी IoT अलर्ट',
+        '*4* — 🚨 आपातकालीन हेल्पलाइन',
+        '*5* — 🌐 भाषा बदलें',
+        '*6* — 🚀 वेब ऐप खोलें',
+      ],
+    },
   };
+  const copy = aboutByLang[lang] || aboutByLang.en;
 
   return [
     banner ? `${banner}\n` : '',
-    titleByLang[lang] || titleByLang.en,
-    '_Connected directly to your CivicSense Website!_',
+    copy.title,
+    `_${copy.about}_`,
     '',
-    'Reply with a number (*1–6*):',
-    '*1* — 📸 Report Civic Issue (Real Photo AI)',
-    '*2* — 🎫 Track My Civic Tokens',
-    '*3* — 📡 Smart City IoT Alerts',
-    '*4* — 🚨 Emergency Helpline & Dispatch',
-    '*5* — 🌐 Change Language',
-    '*6* — 🚀 Redirect to CivicSense App',
+    'Reply *1–6*:',
+    ...copy.opts,
     '',
-    '🔗 *Quick Redirect to App:*',
-    buildAppRedirectUrl('/citizen-dashboard', { tab: 'whatsapp' }),
+    '📸 *Quick Open Report Issue (Auto-GPS + DB Submit):*',
+    buildAppRedirectUrl('/report-issue', { autoGpsSubmit: '1', lang, wa_phone: phoneDigits }),
     '_Reply *0* anytime for Menu, or *EXIT* to stop bot._',
   ]
     .filter((l, idx) => !(idx === 0 && !l))
@@ -227,21 +267,20 @@ async function handleIncomingMessage(msg) {
         [
           '🚀 *Redirecting from WhatsApp Web to CivicSense AI 2.0 Application:*',
           '',
+          `📷 *Open Report Issue (Auto-GPS + Auto-Submit):*\n${buildAppRedirectUrl('/report-issue', { autoGpsSubmit: '1', lang: session.lang, wa_phone: jidDigits })}`,
+          '',
           `🏛️ *Open CivicSense Dashboard:*\n${buildAppRedirectUrl('/citizen-dashboard', { tab: 'whatsapp', wa_phone: jidDigits })}`,
           '',
-          `📷 *Open Real-Time Issue Camera:*\n${buildAppRedirectUrl('/report-issue', { wa_phone: jidDigits })}`,
-          '',
           `📊 *Open Power BI Analytics:*\n${buildAppRedirectUrl('/analytics')}`,
-          '',
-          `🌐 *Live Cloud Website:*\n${buildLiveRedirectUrl('/citizen-dashboard', { tab: 'whatsapp', wa_phone: jidDigits })}`,
         ].join('\n')
       );
       return;
     }
-    session.step = 'MAIN_MENU';
+    // AP Governance Flow Step 1: Ask Language FIRST upon login/greeting!
+    session.step = 'CHOOSE_LANG';
     session.draft = {};
-    logEvent(`Activated CivicSense Menu for +${jidDigits || 'user'}`);
-    await sendReply(jid, buildMainMenuText(session.lang));
+    logEvent(`WhatsApp Services login & language prompt for +${jidDigits || 'user'}`);
+    await sendReply(jid, buildLanguageMenuText(jidDigits));
     return;
   }
 
@@ -249,21 +288,23 @@ async function handleIncomingMessage(msg) {
   if (/^(0|menu|home|civic|restart|cancel)$/i.test(lower)) {
     session.step = 'MAIN_MENU';
     session.draft = {};
-    await sendReply(jid, buildMainMenuText(session.lang));
+    await sendReply(jid, buildMainMenuText(session.lang, '', jidDigits));
     return;
   }
 
   // MAIN MENU
   if (session.step === 'MAIN_MENU') {
-    if (lower === '1' || lower.includes('report')) {
+    if (lower === '1' || lower.includes('report') || lower.includes('image') || lower.includes('photo')) {
       session.step = 'REPORT_PHOTO';
       session.draft = {};
       await sendReply(
         jid,
         [
-          '📸 *Step 1 of 3 — Send a Real Civic Photo*',
+          '📸 *Step 3 — Please Upload a Civic Issue Image Here*',
           '',
-          'Snap a photo with your *WhatsApp Camera* or attach a *Real Gallery Photo* now (you can add a caption like _garbage_, _pothole_, _water leak_, _streetlight_, or _drain_).',
+          'Send a *WhatsApp Camera / Real Gallery Photo* right here — OR click below to open the *Report Issue Page* (automatically captures live GPS & submits straight to the Database):',
+          '',
+          buildAppRedirectUrl('/report-issue', { autoGpsSubmit: '1', lang: session.lang, wa_phone: jidDigits }),
           '',
           '🚫 _Screenshots & AI-generated images are automatically rejected!_',
           '_Reply *0* for Main Menu._',
@@ -370,15 +411,18 @@ async function handleIncomingMessage(msg) {
     return;
   }
 
-  // LANGUAGE SELECTION
+  // LANGUAGE SELECTION -> shows About CivicSense AI & Civic Services (Step 2)
   if (session.step === 'CHOOSE_LANG') {
     const pickedLang = LANGUAGES[lower];
     if (pickedLang) {
       session.lang = pickedLang.code;
       session.step = 'MAIN_MENU';
-      await sendReply(jid, buildMainMenuText(pickedLang.code, `✅ Language updated to *${pickedLang.label}*!`));
+      await sendReply(
+        jid,
+        buildMainMenuText(pickedLang.code, `✅ Language set to *${pickedLang.label}*!`, jidDigits)
+      );
     } else {
-      await sendReply(jid, 'Please reply *1*–*6* to select a language, or *0* for Main Menu.');
+      await sendReply(jid, buildLanguageMenuText(jidDigits));
     }
     return;
   }

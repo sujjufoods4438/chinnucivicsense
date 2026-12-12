@@ -664,7 +664,7 @@ function CitizenDashboard() {
                 cursor: 'pointer',
               }}
             >
-              ⚡ All 50 CivicSense 2.0 Features
+              ⚡ Smart Civic Services
             </button>
           </div>
           <input

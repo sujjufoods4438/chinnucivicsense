@@ -103,6 +103,8 @@ const Analytics = () => {
   const [hoveredBox, setHoveredBox] = useState(null);
   const [sortField, setSortField] = useState('createdAt');
   const [sortDir, setSortDir] = useState('desc');
+  const [lastSyncedAt, setLastSyncedAt] = useState(() => new Date().toLocaleTimeString());
+  const [refreshTick, setRefreshTick] = useState(0);
 
   const navigate = useNavigate();
 
@@ -140,10 +142,11 @@ const Analytics = () => {
       }
       const merged = mergeWithLocalIssues(apiData);
       setRawIssues(merged);
+      setLastSyncedAt(new Date().toLocaleTimeString());
       setLoading(false);
     };
     fetchIssues();
-  }, [activeToken]);
+  }, [activeToken, refreshTick]);
 
   // Combine Live/User Issues with City Benchmark Dataset when enabled
   const allDataset = useMemo(() => {
@@ -226,7 +229,7 @@ const Analytics = () => {
 
   // 2. LINE PLOT: Multi-Series Time Trend (Reported vs Resolved vs Cumulative Backlog)
   const linePlotData = useMemo(() => {
-    const numDays = dateRange === '7d' ? 7 : dateRange === '90d' ? 14 : 14;
+    const numDays = dateRange === '7d' ? 7 : dateRange === '30d' ? 30 : dateRange === '90d' ? 45 : 14;
     const buckets = [...Array(numDays)].map((_, idx) => {
       const d = new Date();
       d.setDate(d.getDate() - (numDays - 1 - idx));
@@ -368,6 +371,27 @@ const Analytics = () => {
     };
   }, [filteredIssues]);
 
+  // 5b. Executive AI Insights Bar (computed dynamically from filtered dataset)
+  const executiveInsights = useMemo(() => {
+    if (filteredIssues.length === 0) return null;
+    const openMap = {};
+    filteredIssues
+      .filter((i) => i.status !== 'resolved')
+      .forEach((i) => {
+        openMap[i.issueType] = (openMap[i.issueType] || 0) + 1;
+      });
+    const topBottleneckEntry = Object.entries(openMap).sort(([, a], [, b]) => b - a)[0];
+    const bottleneckCat = topBottleneckEntry ? getCategoryMeta(topBottleneckEntry[0]) : null;
+    const topZone = areaBarData.labels[0] || 'City Center';
+    const votesPerToken = kpis.total > 0 ? (kpis.totalVotes / kpis.total).toFixed(1) : '0.0';
+    return {
+      bottleneckLabel: bottleneckCat ? `${bottleneckCat.icon} ${bottleneckCat.label} (${topBottleneckEntry[1]} open)` : 'All Clear',
+      topZone,
+      slaGap: Math.max(0, 80 - kpis.resolutionRate),
+      votesPerToken,
+    };
+  }, [filteredIssues, areaBarData.labels, kpis]);
+
   // 6. Sorted Matrix Table Data
   const sortedTableIssues = useMemo(() => {
     const copy = [...filteredIssues];
@@ -482,13 +506,20 @@ const Analytics = () => {
                 <span className="pbi-live-dot" /> {t('cs2.analytics.liveTelemetry')}
               </span>
               <span>Showing <strong>{filteredIssues.length}</strong> of <strong>{allDataset.length}</strong> civic tokens</span>
-              <span>• Updated {new Date().toLocaleTimeString()}</span>
+              <span>• Synced {lastSyncedAt}</span>
             </div>
           </div>
         </div>
 
         <div className="pbi-actions">
           <LanguageSelector dark={darkTheme} />
+          <button
+            className="pbi-btn"
+            onClick={() => setRefreshTick((v) => v + 1)}
+            title="Refresh live telemetry & issues"
+          >
+            🔄 Refresh BI
+          </button>
           <button
             className="pbi-btn"
             onClick={() => navigate(adminToken ? '/admin-dashboard' : '/citizen-dashboard')}
@@ -700,6 +731,32 @@ const Analytics = () => {
         </div>
       </section>
 
+      {/* AI Executive Intelligence Strip */}
+      {executiveInsights && (
+        <section className="pbi-insights-bar">
+          <div className="pbi-insight-item">
+            <span className="pbi-insight-badge">🧠 AI Bottleneck</span>
+            <span>Top unresolved queue: <strong>{executiveInsights.bottleneckLabel}</strong></span>
+          </div>
+          <div className="pbi-insight-item">
+            <span className="pbi-insight-badge">📍 Hotspot Zone</span>
+            <span>Highest concentration: <strong>{executiveInsights.topZone}</strong></span>
+          </div>
+          <div className="pbi-insight-item">
+            <span className="pbi-insight-badge">🎯 SLA Target</span>
+            <span>
+              {executiveInsights.slaGap === 0
+                ? 'Meeting ≥80% target SLA'
+                : `${executiveInsights.slaGap}% below 80% target rate`}
+            </span>
+          </div>
+          <div className="pbi-insight-item">
+            <span className="pbi-insight-badge">⚡ Engagement</span>
+            <span><strong>{executiveInsights.votesPerToken}</strong> avg community votes / token</span>
+          </div>
+        </section>
+      )}
+
       {/* Row 1: BAR PLOT + LINE PLOT */}
       <section className="pbi-grid-2">
         {/* Bar Plot */}
@@ -864,8 +921,8 @@ const Analytics = () => {
                       {/* Mean dot */}
                       <circle cx={cx} cy={toY(s.mean)} r="3.5" fill="#fbbf24" stroke="#0f172a" strokeWidth="1" />
                       {/* X label */}
-                      <text x={cx} y="236" textAnchor="middle" fill={tickColor} fontSize="11" fontWeight="700">
-                        {item.label}
+                      <text x={cx} y="236" textAnchor="middle" fill={tickColor} fontSize="10.5" fontWeight="700">
+                        {item.label.length > 12 ? `${item.label.slice(0, 11)}…` : item.label}
                       </text>
                       <text x={cx} y="252" textAnchor="middle" fill={item.color} fontSize="10" fontWeight="700">
                         Med {s.median}h

@@ -69,12 +69,12 @@ function createLiveTestCanvas(mode = 'pothole') {
 }
 
 const GROUPS = [
-  { id: 'all', label: 'All 50 Features' },
-  { id: 'citizen', label: '1–10 Citizen Experience', tab: 'citizen' },
-  { id: 'field', label: '11–20 Officials & Field', tab: 'field' },
-  { id: 'ai', label: '21–30 AI & Analytics', tab: 'ai' },
-  { id: 'security', label: '31–40 Cybersecurity', tab: 'security' },
-  { id: 'iot', label: '41–50 Community & IoT', tab: 'iot' },
+  { id: 'all', label: 'All Services' },
+  { id: 'citizen', label: 'Citizen Services', tab: 'citizen' },
+  { id: 'field', label: 'Field Operations', tab: 'field' },
+  { id: 'ai', label: 'AI & Analytics', tab: 'ai' },
+  { id: 'security', label: 'Cybersecurity', tab: 'security' },
+  { id: 'iot', label: 'Community & IoT', tab: 'iot' },
 ];
 
 function Feature50Runner({ onSwitchTab, onToast }) {
@@ -547,7 +547,9 @@ function Feature50Runner({ onSwitchTab, onToast }) {
           </div>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: 22, fontWeight: 900, color: '#34d399' }}>{passedCount} / 50</div>
+              <div style={{ fontSize: 22, fontWeight: 900, color: '#34d399' }}>
+                {Math.round((passedCount / features.length) * 100)}%
+              </div>
               <div style={{ fontSize: 10.5, color: '#94a3b8', textTransform: 'uppercase' }}>{t('cs2.runner.verifiedLive')}</div>
             </div>
             <button
@@ -618,8 +620,8 @@ function Feature50Runner({ onSwitchTab, onToast }) {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <span className="cs2-pill cs2-pill-cyan" style={{ fontFamily: 'monospace' }}>
-                      #{String(feat.id).padStart(2, '0')}
+                    <span className="cs2-pill cs2-pill-cyan">
+                      {feat.group === 'citizen' ? '👤' : feat.group === 'field' ? '👷' : feat.group === 'ai' ? '🤖' : feat.group === 'security' ? '🛡️' : '🌍'}
                     </span>
                     <strong style={{ fontSize: 14.5, color: '#f8fafc' }}>{t(`cs2.features.${feat.id}`, feat.name)}</strong>
                   </div>
@@ -657,7 +659,7 @@ function Feature50Runner({ onSwitchTab, onToast }) {
                   style={{ padding: '6px 12px', fontSize: 12 }}
                   onClick={() => runSingle(feat, true)}
                 >
-                  {t('cs2.runner.runSingle')} #{feat.id}
+                  {t('cs2.runner.runSingle')}
                 </button>
                 <button
                   type="button"

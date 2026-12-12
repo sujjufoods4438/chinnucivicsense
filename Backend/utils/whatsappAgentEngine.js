@@ -107,9 +107,37 @@ function processWhatsAppAgentMessage({ phone = 'guest', text = '', optionId = ''
     picked === 'menu_home' ||
     /^(hi|hello|hey|start|menu|0|home|restart|cancel)$/i.test(lower)
   ) {
-    session.step = 'MAIN_MENU';
+    session.step = 'CHOOSE_LANG';
     session.draft = {};
-    return buildMainMenuResponse(session.lang);
+    return {
+      text: [
+        '🙏 *Welcome to CivicSense AI 2.0 WhatsApp Services!*',
+        '',
+        '1️⃣ *Step 1: Please select your preferred language first:*',
+      ].join('\n'),
+      interactiveType: 'list',
+      listButtonLabel: 'Select Language',
+      options: LANGUAGES.map((l) => ({
+        id: l.id,
+        title: l.label,
+        description: `Continue CivicSense AI in ${l.label}`,
+      })),
+    };
+  }
+
+  // After Language selected -> Explain About CivicSense AI & Civic Services (Step 2)
+  if (picked.startsWith('lang_') || session.step === 'CHOOSE_LANG') {
+    const found = LANGUAGES.find(
+      (l) => l.id === picked || lower.includes(l.code) || l.label.toLowerCase().includes(lower)
+    );
+    if (found) {
+      session.lang = found.code;
+      session.step = 'MAIN_MENU';
+      return buildMainMenuResponse(
+        found.code,
+        `✅ Language set to *${found.label}*!\nℹ️ *About CivicSense AI 2.0:* Upload verified real civic photos, auto-capture live GPS location, submit straight to the Municipal Database, and track live SLA tokens.`
+      );
+    }
   }
 
   // Handle Main Menu options (works from any step when tapped via interactive button/list)
@@ -118,10 +146,11 @@ function processWhatsAppAgentMessage({ phone = 'guest', text = '', optionId = ''
     session.draft = {};
     return {
       text: [
-        '📸 *Step 1 of 3 — Send a Real Civic Photo (Camera or Real Gallery):*',
+        '📸 *Step 3 — Please Upload a Civic Issue Image Here*',
         '',
-        '• Snap a live camera photo or send a real civic photo from your gallery.',
-        '• CivicSense AI automatically detects the exact issue category (Garbage, Pothole, Water Leak, Streetlight, Open Drain, or Damaged Road).',
+        '• Send a live WhatsApp Camera or real Gallery photo here, OR tap below to open the *Report Issue Page* (automatically captures live GPS & submits to the Database):',
+        'https://chinnicivic.netlify.app/report-issue?from=whatsapp&autoGpsSubmit=1',
+        '',
         '• 🚫 Screenshots & AI-generated images are automatically rejected!',
       ].join('\n'),
       interactiveType: 'button',

@@ -12,10 +12,11 @@ import Leaderboard from './pages/Leaderboard.js';
 import CivicSense2Hub from './pages/CivicSense2Hub';
 import PublicTracker from './pages/PublicTracker';
 import AIChatbot from './components/AIChatbot.js';
-import AccessibilityBar from './components/AccessibilityBar';
+import { getAccessibilityPrefs, applyAccessibilityPrefs } from './utils/civic20Store';
 
 function App() {
   useEffect(() => {
+    applyAccessibilityPrefs(getAccessibilityPrefs());
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js')
         .then((registration) => {
@@ -53,7 +54,6 @@ function App() {
         <Route path="*" element={<Navigate to="/login" />} />
       </Routes>
       <AIChatbot />
-      <AccessibilityBar />
     </Router>
   );
 }
