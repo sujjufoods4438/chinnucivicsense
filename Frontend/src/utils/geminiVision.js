@@ -1,12 +1,11 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
 export const GEMINI_MODELS = [
-  'gemini-3.8-flash',
-  'gemini-3.5-flash',
   'gemini-3.5-flash-lite',
-  'gemini-pro-latest',
-  'gemini-flash-latest',
+  'gemini-3.5-flash',
+  'gemini-3.8-flash',
   'gemini-flash-lite-latest',
+  'gemini-flash-latest',
 ];
 
 const PLACEHOLDER_KEYS = new Set(['YOUR_API_KEY', 'your_gemini_api_key_here']);

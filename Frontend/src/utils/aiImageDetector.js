@@ -660,6 +660,7 @@ const HUMAN_STRICT_HINTS = [
   'barbershop', 'face powder', 'academic gown', 'lab coat', 'pajama', 'kimono',
   'jersey', 't-shirt', 'sweatshirt', 'polo', 'hoodie', 'suit', 'necktie', 'beard',
   'military uniform', 'cardigan', 'trench coat', 'seat belt', 'oxygen mask', 'stethoscope',
+  'bearskin', 'busby', 'shako', 'fur coat', 'bulletproof vest', 'poncho', 'cloak', 'mortarboard',
   'headphones', 'earphones', 'microphone', 'backpack', 'cowboy hat', 'baseball cap', 'sombrero',
   'classroom', 'lecture', 'auditorium', 'library', 'electric fan', 'ceiling fan', 'window shade',
 ];
