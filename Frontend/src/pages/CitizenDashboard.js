@@ -27,6 +27,7 @@ import {
   getIssueRatings,
   rateIssueResolution,
 } from '../utils/civic20Store';
+import CivicSense2Hub from './CivicSense2Hub';
 import WhatsAppConnectCard from '../components/WhatsAppConnectCard';
 import { sendIssueViaWhatsApp, saveWhatsAppConfig } from '../utils/whatsappConnect';
 
@@ -375,6 +376,30 @@ function CitizenDashboard() {
             <span>🌍</span> {t('cs2.nav.community')}
           </button>
           <button
+            className={`cd-nav-item ${activeTab === 'cs2_all50' ? 'active' : ''}`}
+            onClick={() => setActiveTab('cs2_all50')}
+          >
+            <span>⚡</span> {t('cs2.nav.all50')}
+          </button>
+          <button
+            className={`cd-nav-item ${activeTab === 'cs2_iot' ? 'active' : ''}`}
+            onClick={() => setActiveTab('cs2_iot')}
+          >
+            <span>🏙️</span> {t('cs2.nav.iot')}
+          </button>
+          <button
+            className={`cd-nav-item ${activeTab === 'cs2_field' ? 'active' : ''}`}
+            onClick={() => setActiveTab('cs2_field')}
+          >
+            <span>👷</span> {t('cs2.nav.field')}
+          </button>
+          <button
+            className={`cd-nav-item ${activeTab === 'cs2_security' ? 'active' : ''}`}
+            onClick={() => setActiveTab('cs2_security')}
+          >
+            <span>🛡️</span> {t('cs2.nav.security')}
+          </button>
+          <button
             className={`cd-nav-item ${activeTab === 'cs2_whatsapp' ? 'active' : ''}`}
             onClick={() => setActiveTab('cs2_whatsapp')}
             style={{ color: activeTab === 'cs2_whatsapp' ? '#fff' : '#4ade80' }}
@@ -490,11 +515,24 @@ function CitizenDashboard() {
           </div>
         )}
 
-        {/* Workspace Tabs */}
+        {/* Native Embedded CivicSense 2.0 Workspace Tabs inside Main Website */}
         {activeTab === 'cs2_whatsapp' ? (
           <WhatsAppConnectCard
             onToast={(m) => setNotification(m)}
             onReportsSynced={() => fetchUserIssues()}
+          />
+        ) : activeTab.startsWith('cs2_') ? (
+          <CivicSense2Hub
+            embedded
+            initialTab={
+              activeTab === 'cs2_iot'
+                ? 'iot'
+                : activeTab === 'cs2_field'
+                  ? 'field'
+                  : activeTab === 'cs2_security'
+                    ? 'security'
+                    : 'all50'
+            }
           />
         ) : (
         <>
@@ -627,6 +665,20 @@ function CitizenDashboard() {
               }}
             >
               💬 WhatsApp Services
+            </button>
+            <button
+              onClick={() => setActiveTab('cs2_all50')}
+              style={{
+                padding: '10px 20px',
+                borderRadius: '8px',
+                border: 'none',
+                background: 'linear-gradient(135deg, #f59e0b, #ef4444)',
+                color: '#fff',
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              ⚡ All 50 Features (2.0)
             </button>
           </div>
           <input

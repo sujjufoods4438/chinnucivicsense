@@ -9,7 +9,9 @@ import CitizenDashboard from './pages/CitizenDashboard';
 import AdminLiveDetection from './pages/AdminLiveDetection';
 import Analytics from './pages/Analytics';
 import Leaderboard from './pages/Leaderboard.js';
+import CivicSense2Hub from './pages/CivicSense2Hub';
 import PublicTracker from './pages/PublicTracker';
+import AccessibilityBar from './components/AccessibilityBar';
 import AIChatbot from './components/AIChatbot.js';
 import { getAccessibilityPrefs, applyAccessibilityPrefs } from './utils/civic20Store';
 
@@ -37,7 +39,7 @@ function App() {
         <Route path="/admin-login" element={<AdminLogin />} />
         <Route path="/track" element={<PublicTracker mode="track" />} />
         <Route path="/transparency" element={<PublicTracker mode="transparency" />} />
-        <Route path="/civicsense-2" element={<Navigate to="/citizen-dashboard" />} />
+        <Route path="/civicsense-2" element={<CivicSense2Hub />} />
 
         {/* Citizen routes */}
         <Route path="/report-issue" element={<ReportIssue />} />
@@ -52,6 +54,7 @@ function App() {
         {/* Fallback */}
         <Route path="*" element={<Navigate to="/login" />} />
       </Routes>
+      <AccessibilityBar />
       <AIChatbot />
     </Router>
   );

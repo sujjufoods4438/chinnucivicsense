@@ -14,6 +14,7 @@ import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Title, Toolti
 import { useTranslation } from 'react-i18next';
 import LanguageSelector from '../components/LanguageSelector';
 import Analytics from './Analytics';
+import CivicSense2Hub from './CivicSense2Hub';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend, ArcElement, LineElement, PointElement);
 
@@ -49,6 +50,7 @@ function AdminDashboard() {
   const [model, setModel] = useState(null);
   const [validatingImage, setValidatingImage] = useState(false);
   const [aiError, setAiError] = useState('');
+  const [adminView, setAdminView] = useState('issues'); // 'issues' | 'cs2'
   const navigate = useNavigate();
 
   const adminToken = localStorage.getItem('adminToken');
@@ -321,6 +323,12 @@ function AdminDashboard() {
             🔔
             {unreadCount > 0 && <span style={{ position: 'absolute', top: -5, right: -10, background: 'red', color: 'white', borderRadius: '50%', padding: '2px 6px', fontSize: '12px' }}>{unreadCount}</span>}
           </div>
+          <button
+            onClick={() => setAdminView(adminView === 'cs2' ? 'issues' : 'cs2')}
+            style={{ padding: '8px 14px', background: adminView === 'cs2' ? '#10b981' : 'linear-gradient(135deg, #f59e0b, #ef4444)', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 700 }}
+          >
+            {adminView === 'cs2' ? `📋 ${t('cs2.nav.dashboard')}` : `🚀 ${t('cs2.nav.all50')}`}
+          </button>
           <button onClick={() => navigate('/analytics')} style={{ padding: '8px 14px', background: '#a855f7', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}>
             📊 {t('cs2.nav.analytics')}
           </button>
@@ -330,6 +338,13 @@ function AdminDashboard() {
           <button className="logout-btn" onClick={handleLogout}>{t('cs2.login.logout')}</button>
         </div>
       </header>
+
+      {adminView === 'cs2' ? (
+        <div style={{ padding: '16px 20px' }}>
+          <CivicSense2Hub embedded initialTab="all50" />
+        </div>
+      ) : (
+      <>
 
       {error && <div className="error-message">{error}</div>}
       {success && <div style={{ margin: 20, padding: 12, background: '#d4edda', color: '#155724', borderRadius: 6 }}>{success}</div>}
@@ -644,6 +659,8 @@ function AdminDashboard() {
             </div>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );

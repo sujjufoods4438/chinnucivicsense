@@ -131,6 +131,11 @@ function Login() {
         <p>
           {t('cs2.login.areYouAdmin')} <Link to="/admin-login">{t('cs2.login.adminLoginBtn')}</Link>
         </p>
+        <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
+          <Link to="/track" style={{ color: '#2563eb', fontWeight: 700 }}>{t('cs2.login.guestTrackLink')}</Link>
+          <Link to="/transparency" style={{ color: '#059669', fontWeight: 700 }}>{t('cs2.login.transparencyLink')}</Link>
+          <Link to="/civicsense-2" style={{ color: '#7c3aed', fontWeight: 700 }}>{t('cs2.login.hubLink')}</Link>
+        </div>
       </div>
     </div>
   );

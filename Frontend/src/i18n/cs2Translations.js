@@ -29,7 +29,7 @@ export const CS2_RESOURCES = {
       heroTitle: 'CivicSense AI — Smart Urban Governance Suite',
       heroSub: 'Report • Analyze • Predict • Assign • Resolve • Prevent — Unified Citizen, Field Ops, AI, Cybersecurity & IoT Platform',
       tabs: {
-        all50: '⚡ Smart Civic Services',
+        all50: '⚡ All 50 Features (2.0)',
         innovations: '🚀 Core Intelligence & Digital Twin',
         citizen: '👤 Citizen Services',
         field: '👷 Field Operations',
@@ -40,7 +40,7 @@ export const CS2_RESOURCES = {
       nav: {
         dashboard: 'My Complaints',
         community: 'Community Feed',
-        all50: 'Civic Services',
+        all50: 'All 50 Features (2.0)',
         iot: 'Digital Twin & IoT',
         field: 'Field Ops & AI Tools',
         security: 'Security & Privacy',
@@ -145,7 +145,7 @@ export const CS2_RESOURCES = {
         adminDashTitle: 'Admin Dashboard — CivicSense AI',
         guestTrackLink: '🔍 Guest Token Tracker (No Login Needed)',
         transparencyLink: '🏛️ Public Ward Transparency Scorecard',
-        hubLink: '🚀 Open CivicSense AI Platform',
+        hubLink: '🚀 Explore CivicSense AI 2.0 Hub (50 Features)',
       },
       bot: {
         greeting: "Hi! I'm CivicBot AI 🤖 — talk to me in any language, share a real camera or gallery photo, or use voice chat!",
