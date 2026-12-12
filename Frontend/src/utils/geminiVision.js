@@ -43,7 +43,11 @@ function readBlobAsBase64(file) {
   });
 }
 
-function buildForensicPrompt(isLiveCamera = false) {
+function buildForensicPrompt(isLiveCamera = false, langName = 'English') {
+  const langClause =
+    langName && langName !== 'English'
+      ? `\nLANGUAGE: Write "fakeReason", "title", and "description" in natural ${langName} (keep JSON keys and "issueType"/"spoofType" enum values in English).`
+      : '';
   const liveCamSection = isLiveCamera
     ? `\nLIVE CAMERA SPOOF CHECK (CRITICAL):
 This image was captured via a live camera/webcam. Someone may be attempting a presentation attack by holding a smartphone, laptop, tablet, monitor, TV, or printed paper displaying a fake, web-downloaded, or AI-generated garbage/pothole/civic image in front of the camera!
@@ -66,7 +70,7 @@ Look very closely for ANY screen or print spoof cues:
   "title": "concise municipal title naming the civic issue",
   "description": "2-3 sentence report describing exact issue, severity, and public impact"
 }
-Reject ANY AI-generated civic scene (unusually smooth/cinematic lighting, hyper-clean symmetrical textures, impossible reflections/shapes, diffusion artifacts) AND ANY photo of a screen/printout showing civic issues.${liveCamSection}`;
+Reject ANY AI-generated civic scene (unusually smooth/cinematic lighting, hyper-clean symmetrical textures, impossible reflections/shapes, diffusion artifacts) AND ANY photo of a screen/printout showing civic issues.${langClause}${liveCamSection}`;
 }
 
 /**
@@ -78,6 +82,7 @@ export async function inspectCivicPhotoWithGemini({
   dataUrl = '',
   explicitKey = '',
   isLiveCamera = false,
+  langName = 'English',
 }) {
   const apiKey = getConfiguredGeminiKey(explicitKey);
   if (!apiKey) return { analyzed: false, reason: 'no_api_key' };
@@ -91,7 +96,7 @@ export async function inspectCivicPhotoWithGemini({
 
   const mimeType = (file && file.type) || 'image/jpeg';
   const genAI = new GoogleGenerativeAI(apiKey);
-  const prompt = buildForensicPrompt(isLiveCamera);
+  const prompt = buildForensicPrompt(isLiveCamera, langName);
   let lastError = '';
 
   for (const modelName of GEMINI_MODELS) {

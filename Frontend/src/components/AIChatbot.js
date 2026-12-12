@@ -4,6 +4,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import * as tf from '@tensorflow/tfjs';
 import * as mobilenet from '@tensorflow-models/mobilenet';
 import { SUPPORTED_LANGUAGES, getSpeechLocale } from '../i18n/cs2Translations';
+import { getChatbotCopy } from '../i18n/chatbotTranslations';
 import {
   mergeWithLocalIssues,
   getCityBenchmarkIssues,
@@ -45,13 +46,9 @@ function cleanTextForSpeech(text) {
     .trim();
 }
 
-const QUICK_PROMPTS = [
-  '📍 Track My GPS',
-  'Hi, how are you today?',
-  'Check my tokens & status',
-  'Show IoT bin & drain alerts',
-  'Tell me a joke 😄',
-];
+function pickRandom(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
 
 const JOKES = [
   'Why did the pothole go to therapy? Because it felt too deep and empty inside! 😄',
@@ -67,10 +64,6 @@ const QUOTES = [
   'Consistency beats perfection. Keep moving forward today! 🚀',
   'Great teams and clean cities are built by people who care enough to take the first step. 🌍',
 ];
-
-function pickRandom(arr) {
-  return arr[Math.floor(Math.random() * arr.length)];
-}
 
 function buildHumanAndCivicReply(query, langCode = 'en', history = []) {
   const raw = query.trim();
@@ -220,11 +213,46 @@ function buildHumanAndCivicReply(query, langCode = 'en', history = []) {
   }
 
   const prevUserMsgs = history.filter((m) => m.sender === 'user').length;
-  if (langCode === 'te') {
-    return `ఆసక్తికరంగా ఉంది ${firstName}! 😊 "${raw}" గురించి మరింత చెప్పండి — లేదా 📷 కెమెరా / 🖼️ గ్యాలరీ ఫోటో పంపండి!`;
+  const shortLang = String(langCode || 'en').split('-')[0].toLowerCase();
+  if (shortLang === 'te' || /(నమస్కారం|టోకెన్|జోక్|అలర్ట్)/.test(raw)) {
+    if (/(టోకెన్|స్థితి)/.test(raw)) {
+      const resolved = issues.filter((i) => i.status === 'resolved').length;
+      return `లైవ్ టోకెన్ సారాంశం: మొత్తం ${issues.length} టోకెన్లు (${resolved} పరిష్కరించబడినవి, ${issues.length - resolved} యాక్టివ్). తాజా టోకెన్: ${issues[0]?.tokenId || 'N/A'}.`;
+    }
+    if (/(బిన్|డ్రెయిన్|అలర్ట్|IoT)/i.test(raw)) {
+      const binAlerts = iot.smartBins.filter((b) => b.fillLevel >= 80);
+      return `స్మార్ట్ సిటీ IoT: ${iot.smartBins.length} స్మార్ట్ బిన్లు (${binAlerts.length} ఓవర్‌ఫ్లో అలర్ట్‌లు), ${iot.drainSensors.length} డ్రెయిన్ సెన్సార్లు యాక్టివ్‌గా ఉన్నాయి.`;
+    }
+    if (/(జోక్|హాస్యం)/.test(raw)) {
+      return `ఒక స్మార్ట్ డస్ట్‌బిన్ ప్రమోషన్ ఎందుకు పొందింది? ఎందుకంటే అది ఎప్పుడూ మంచి ఐడియాలతో నిండి ఉండేది! 😄🗑️`;
+    }
+    return `నమస్కారం ${firstName}! 😊 "${raw}" గురించి వినడం చాలా బాగుంది — మీరు ఇక్కడ చాట్ చేయవచ్చు, 📷 కెమెరా / 🖼️ గ్యాలరీ ఫోటో పంపవచ్చు లేదా 📍 GPS ట్రాక్ చేయవచ్చు!`;
   }
-  if (langCode === 'hi') {
-    return `दिलचस्प बात है ${firstName}! 😊 "${raw}" के बारे में थोड़ा और बताइए — या 📷 कैमरा / 🖼️ गैलरी से असली फ़ोटो भेजें!`;
+  if (shortLang === 'hi' || /(नमस्ते|टोकन|चुटकुला|अलर्ट)/.test(raw)) {
+    if (/(टोकन|स्टेटस)/.test(raw)) {
+      const resolved = issues.filter((i) => i.status === 'resolved').length;
+      return `लाइव टोकन सारांश: कुल ${issues.length} टोकन (${resolved} हल हो चुके, ${issues.length - resolved} सक्रिय)। नवीनतम टोकन: ${issues[0]?.tokenId || 'N/A'}।`;
+    }
+    if (/(बिन|ड्रेन|अलर्ट|IoT)/i.test(raw)) {
+      const binAlerts = iot.smartBins.filter((b) => b.fillLevel >= 80);
+      return `स्मार्ट सिटी IoT: ${iot.smartBins.length} स्मार्ट बिन (${binAlerts.length} ओवरफ़्लो अलर्ट) और ${iot.drainSensors.length} ड्रेन सेंसर सक्रिय हैं।`;
+    }
+    if (/(चुटकुला|जोक)/.test(raw)) {
+      return `स्मार्ट कूड़ेदान को प्रमोशन क्यों मिला? क्योंकि वह हमेशा अच्छे आइडियाज़ से भरा रहता था! 😄🗑️`;
+    }
+    return `नमस्ते ${firstName}! 😊 "${raw}" के बारे में बात करके अच्छा लगा — आप यहाँ बात कर सकते हैं, 📷 कैमरा / 🖼️ गैलरी से फ़ोटो भेज सकते हैं या 📍 GPS ट्रैक कर सकते हैं!`;
+  }
+  if (shortLang === 'ta' || /(வணக்கம்|டோக்கன்|நகைச்சுவை|எச்சரிக்கை)/.test(raw)) {
+    return `வணக்கம் ${firstName}! 😊 "${raw}" குறித்து உரையாடலாம் — 📷 கேமரா / 🖼️ கேலரி புகைப்படம் அனுப்பலாம் அல்லது 📍 GPS கண்காணிக்கலாம்!`;
+  }
+  if (shortLang === 'kn' || /(ನಮಸ್ಕಾರ|ಟೋಕನ್|ಜೋಕ್|ಎಚ್ಚರಿಕೆ)/.test(raw)) {
+    return `ನಮಸ್ಕಾರ ${firstName}! 😊 "${raw}" ಬಗ್ಗೆ ಮಾತನಾಡೋಣ — ನೀವು 📷 ಕ್ಯಾಮೆರಾ / 🖼️ ಗ್ಯಾಲರಿ ಫೋಟೋ ಕಳುಹಿಸಬಹುದು ಅಥವಾ 📍 GPS ಟ್ರ್ಯಾಕ್ ಮಾಡಬಹುದು!`;
+  }
+  if (shortLang === 'mr' || /(नमस्कार|टोकन|विनोद|अलर्ट)/.test(raw)) {
+    return `नमस्कार ${firstName}! 😊 "${raw}" बद्दल बोलूया — तुम्ही 📷 कॅमेरा / 🖼️ गॅलरीतून फोटो पाठवू शकता किंवा 📍 GPS ट्रॅक करू शकता!`;
+  }
+  if (shortLang === 'es' || /(hola|chiste|tokens|alertas)/i.test(raw)) {
+    return `¡Hola ${firstName}! 😊 Me alegra hablar contigo sobre "${raw}" — ¡puedes enviar una foto real con 📷 / 🖼️ o rastrear tu 📍 GPS arriba!`;
   }
   return prevUserMsgs % 2 === 0
     ? `That's really interesting, ${firstName}! 😊 Tell me more about "${raw}" — or snap a real photo with 📷 / 🖼️ right below, ask for a joke, or check your CivicSense tokens!`
@@ -233,6 +261,7 @@ function buildHumanAndCivicReply(query, langCode = 'en', history = []) {
 
 const AIChatbot = () => {
   const { t, i18n } = useTranslation();
+  const botCopy = getChatbotCopy(i18n.language);
   const [isOpen, setIsOpen] = useState(false);
   const [showKeyConfig, setShowKeyConfig] = useState(false);
   const [showWhatsAppPanel, setShowWhatsAppPanel] = useState(false);
@@ -577,22 +606,31 @@ const AIChatbot = () => {
       });
 
       // 0. Run Gemini Vision verification first if API key is configured (instant without waiting for TFJS MobileNet)
+      const activeCopy = getChatbotCopy(i18nLangRef.current);
+      const activeLangName =
+        SUPPORTED_LANGUAGES.find((l) => l.code === i18nLangRef.current)?.name || 'English';
       const chatApiKey = getConfiguredGeminiKey(savedKeyRef.current);
       if (chatApiKey) {
-        const geminiRes = await inspectCivicPhotoWithGemini({ file, dataUrl, explicitKey: chatApiKey, isLiveCamera });
+        const geminiRes = await inspectCivicPhotoWithGemini({
+          file,
+          dataUrl,
+          explicitKey: chatApiKey,
+          isLiveCamera,
+          langName: activeLangName,
+        });
         if (geminiRes?.analyzed && geminiRes.analysis) {
           const g = geminiRes.analysis;
           const isSpoofFlag = g.spoofType && !['none', 'selfie_or_indoor', 'non_civic'].includes(g.spoofType);
           if (g.isAIOrFake || g.isRealPhoto === false || isSpoofFlag) {
             deliverBotReply(
-              `🚫 Rejected by Gemini Vision: ${g.fakeReason || 'Fake, AI-generated, or screenshot image detected.'} Please send a real civic photo from 📷 Camera or 🖼️ Gallery.`
+              activeCopy.photoRejectedFake(g.fakeReason || 'Fake, AI-generated, or screenshot image detected')
             );
             setIsLoading(false);
             return;
           }
           if (g.isHumanOrSelfie || g.isCivic === false) {
             deliverBotReply(
-              `🚫 Not a civic issue photo: ${g.fakeReason || 'Please share a real outdoor photo of Garbage, Pothole, Water Leak, Streetlight, Open Drain, or Damaged Road!'}`
+              activeCopy.photoRejectedNonCivic(g.fakeReason || 'Not a civic issue photo.')
             );
             setIsLoading(false);
             return;
@@ -616,11 +654,20 @@ const AIChatbot = () => {
               location: resolvedLoc,
               confidence: 98,
             });
-            const gpsSummary =
+            const gpsText =
               gpsFix?.latitude != null
                 ? ` • 📍 ${resolvedLoc.streetName}, ${resolvedLoc.area} (${Number(gpsFix.latitude).toFixed(4)}, ${Number(gpsFix.longitude).toFixed(4)})`
-                : ' • 📍 Tap "Update GPS" below to lock coordinates';
-            const replyText = `✅ Gemini Vision Verified Real Civic Photo (${isLiveCamera ? 'Camera' : 'Gallery'})! Detected ${cat.icon} ${cat.label} (98% match)${metric ? ` • ${metric.label}: ${metric.value}` : ''}${gpsSummary}. SHA-256: ${sha256.slice(0, 12)}… Tap below to raise your Token ID!`;
+                : '';
+            const metricText = metric ? ` • ${metric.label}: ${metric.value}` : '';
+            const replyText = activeCopy.photoVerified({
+              source: isLiveCamera ? activeCopy.cameraBtn.replace(/^📷\s*/, '') : activeCopy.galleryBtn.replace(/^🖼️\s*/, ''),
+              icon: cat.icon,
+              label: t(`cs2.categories.${cat.key}`, cat.label),
+              confidence: 98,
+              metricText,
+              gpsText,
+              hash: sha256.slice(0, 12),
+            });
 
             setMessages((prev) => [
               ...prev,
@@ -665,16 +712,12 @@ const AIChatbot = () => {
 
       const detection = await detectAIImage(img, file, predictions, { isLiveCamera });
       if (detection.isScreenshot) {
-        deliverBotReply(
-          `🚫 Screenshot rejected! Please capture a real civic photo with 📷 Camera Photo or pick a real civic photo from 🖼️ Gallery Photo.`
-        );
+        deliverBotReply(activeCopy.photoRejectedFake('Screenshot detected'));
         setIsLoading(false);
         return;
       }
       if (!detection.isReal || detection.googleCheck?.isGoogleImage) {
-        deliverBotReply(
-          `🚫 Non-real / AI-generated image rejected (${detection.reason}). Only real civic photos from 📷 Camera or 🖼️ Gallery are accepted.`
-        );
+        deliverBotReply(activeCopy.photoRejectedFake(detection.reason));
         setIsLoading(false);
         return;
       }
@@ -682,9 +725,7 @@ const AIChatbot = () => {
       // 2. Strict Civic Content check (blocks selfies/humans, documents/screens, pets, food, non-civic indoor photos)
       const content = detection.contentCheck || (await classifyCivicContent(predictions, file, img));
       if (!content.isCivic) {
-        deliverBotReply(
-          `🚫 Not a civic issue photo: ${content.reason} Please share a real photo of Garbage, Pothole, Water Leak, Streetlight, Open Drain, or Damaged Road!`
-        );
+        deliverBotReply(activeCopy.photoRejectedNonCivic(content.reason));
         setIsLoading(false);
         return;
       }
@@ -818,12 +859,20 @@ const AIChatbot = () => {
       imagePreview: actionReport.imagePreview,
       user,
     });
+    const activeCopy = getChatbotCopy(i18nLangRef.current);
+    const cat = getCategoryMeta(actionReport.issueType);
     setMessages((prev) =>
       prev
         .map((m, idx) => (idx === msgIndex ? { ...m, raisedTokenId: rec.tokenId, raisedRecord: rec } : m))
         .concat({
           sender: 'bot',
-          text: `🎫 Done! Token ${rec.tokenId} raised for ${getCategoryMeta(actionReport.issueType).label} at 📍 ${finalLocation.streetName}, ${finalLocation.area} (${Number(finalLat).toFixed(4)}, ${Number(finalLon).toFixed(4)}) (+25 Leaderboard points) and synced to your Dashboard & Community Feed!`,
+          text: activeCopy.tokenDone({
+            tokenId: rec.tokenId,
+            label: t(`cs2.categories.${cat.key}`, cat.label),
+            address: `${finalLocation.streetName}, ${finalLocation.area}`,
+            lat: Number(finalLat).toFixed(4),
+            lon: Number(finalLon).toFixed(4),
+          }),
         })
     );
   };
@@ -1373,19 +1422,17 @@ const AIChatbot = () => {
         return;
       }
 
-      if (/(track my gps|track gps|my gps|my location|where am i|get gps|current location)/i.test(userMsg)) {
+      const activeCopy = getChatbotCopy(i18nLangRef.current);
+      if (/(track my gps|track gps|my gps|my location|where am i|get gps|current location|gps|లోకేషన్|लोकेशन|இருப்பிடம்|ಸ್ಥಳ|ubicación|rastrear)/i.test(userMsg)) {
         const fix = await refreshChatGps();
         if (fix) {
           const mapUrl = `https://www.google.com/maps?q=${fix.latitude},${fix.longitude}`;
           deliverBotReply(
-            `📍 Live GPS Locked!\nAddress: ${fix.location.streetName}, ${fix.location.area}, ${fix.location.city}\nCoordinates: ${Number(fix.latitude).toFixed(5)}, ${Number(fix.longitude).toFixed(5)}${fix.accuracy ? ` (±${Math.round(fix.accuracy)}m)` : ''}\nMap: ${mapUrl}\n\nAny civic photo you upload now via 📷 Camera or 🖼️ Gallery will auto-tag this exact GPS location!`,
+            `${activeCopy.gpsLockedTitle}\n📍 ${fix.location.streetName}, ${fix.location.area}, ${fix.location.city}\n(${Number(fix.latitude).toFixed(5)}, ${Number(fix.longitude).toFixed(5)}${fix.accuracy ? ` • ±${Math.round(fix.accuracy)}m` : ''})\n${activeCopy.gpsMap}: ${mapUrl}`,
             { speakReply, fromLiveCall }
           );
         } else {
-          deliverBotReply(
-            '⚠️ Could not read your device GPS yet. Please allow Location permission in your browser and tap 📍 Get GPS in the tracker bar above.',
-            { speakReply, fromLiveCall }
-          );
+          deliverBotReply(activeCopy.gpsDeniedMsg, { speakReply, fromLiveCall });
         }
         setIsLoading(false);
         return;
@@ -1484,14 +1531,51 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
               alignItems: 'center',
             }}
           >
-            <div>
-              <div style={{ fontSize: '14px' }}>🤖 CivicBot AI • Voice & Camera</div>
-              <div style={{ fontSize: '10.5px', opacity: 0.9, fontWeight: 500 }}>
-                {voiceChatMode
-                  ? '🟢 Live Hands-Free Voice Conversation'
-                  : hasValidGeminiKey
-                    ? '🟢 Gemini Live Voice & Chat'
-                    : '🎙️ Voice Chat • 📷 Real Photo AI'}
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: '13.5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {botCopy.headerTitle}
+              </div>
+              <div style={{ fontSize: '10px', opacity: 0.9, fontWeight: 500, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span>
+                  {voiceChatMode
+                    ? botCopy.liveVoiceSub
+                    : hasValidGeminiKey
+                      ? botCopy.geminiSub
+                      : botCopy.voicePhotoSub}
+                </span>
+                <select
+                  aria-label="CivicBot Language"
+                  value={(i18n.language || 'en').split('-')[0]}
+                  onChange={(e) => {
+                    const lng = e.target.value;
+                    i18n.changeLanguage(lng);
+                    localStorage.setItem('preferredLanguage', lng);
+                    const langMeta = SUPPORTED_LANGUAGES.find((l) => l.code === lng);
+                    const nextCopy = getChatbotCopy(lng);
+                    if (messagesRef.current.length > 1) {
+                      setMessages((prev) => [
+                        ...prev,
+                        { sender: 'bot', text: nextCopy.langSwitched(langMeta?.native || lng) },
+                      ]);
+                    }
+                  }}
+                  style={{
+                    background: 'rgba(255,255,255,0.2)',
+                    color: '#fff',
+                    border: '1px solid rgba(255,255,255,0.4)',
+                    borderRadius: '5px',
+                    padding: '1px 4px',
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {SUPPORTED_LANGUAGES.map((lang) => (
+                    <option key={lang.code} value={lang.code} style={{ color: '#0f172a', background: '#fff' }}>
+                      🌐 {lang.native}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
             <div style={{ display: 'flex', gap: '5px', alignItems: 'center' }}>
@@ -1733,14 +1817,14 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
                   onClick={captureChatPhoto}
                   style={{ flex: 1, padding: '7px', borderRadius: '6px', border: 'none', background: '#10b981', color: '#fff', fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}
                 >
-                  📸 Capture Real-Time Photo
+                  {botCopy.captureBtn}
                 </button>
                 <button
                   type="button"
                   onClick={stopChatCamera}
                   style={{ padding: '7px 12px', borderRadius: '6px', border: 'none', background: '#475569', color: '#fff', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}
                 >
-                  Cancel
+                  {botCopy.cancelBtn}
                 </button>
               </div>
             </div>
@@ -1867,18 +1951,18 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
             <div style={{ flex: 1, minWidth: 0, color: gpsStatus === 'locked' ? '#065f46' : gpsStatus === 'error' ? '#991b1b' : '#0369a1' }}>
               <div style={{ fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {gpsStatus === 'acquiring'
-                  ? '🛰️ GPS: Acquiring live coordinates...'
+                  ? botCopy.gpsAcquiring
                   : gpsStatus === 'locked' && gpsData.latitude != null
-                    ? `📍 ${gpsData.location?.streetName || 'GPS Locked'}, ${gpsData.location?.area || ''}`
+                    ? `📍 ${gpsData.location?.streetName || 'GPS'}, ${gpsData.location?.area || ''}`
                     : gpsStatus === 'error'
-                      ? `⚠️ GPS: ${gpsError || 'Location permission needed'}`
-                      : '📍 GPS Tracker Ready'}
+                      ? `${botCopy.gpsNeedPerm} (${gpsError || ''})`
+                      : botCopy.gpsReady}
               </div>
               {gpsData.latitude != null && (
                 <div style={{ fontSize: '10px', fontFamily: 'monospace', opacity: 0.9 }}>
                   {Number(gpsData.latitude).toFixed(5)}, {Number(gpsData.longitude).toFixed(5)}
                   {gpsData.accuracy ? ` • ±${Math.round(gpsData.accuracy)}m` : ''}
-                  {liveGpsActive ? ' • LIVE' : ''}
+                  {liveGpsActive ? ` • ${botCopy.gpsLive}` : ''}
                 </div>
               )}
             </div>
@@ -1898,7 +1982,7 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
                   cursor: 'pointer',
                 }}
               >
-                {gpsStatus === 'acquiring' ? '⏳' : gpsStatus === 'locked' ? '🔄 GPS' : '📍 Get GPS'}
+                {gpsStatus === 'acquiring' ? '⏳' : gpsStatus === 'locked' ? botCopy.gpsRefresh : botCopy.gpsGet}
               </button>
               <button
                 type="button"
@@ -1915,7 +1999,7 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
                   cursor: 'pointer',
                 }}
               >
-                {liveGpsActive ? '🔴 Live' : '🛰️ Track'}
+                {liveGpsActive ? botCopy.gpsLive : botCopy.gpsTrack}
               </button>
               {gpsData.latitude != null && (
                 <a
@@ -1934,7 +2018,7 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
                     textDecoration: 'none',
                   }}
                 >
-                  🗺️ Map
+                  {botCopy.gpsMap}
                 </a>
               )}
             </div>
@@ -2021,7 +2105,7 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
                         cursor: 'pointer',
                       }}
                     >
-                      {speakingMsgIdx === i ? '⏹️ Stop' : '🔊 Play Voice'}
+                      {speakingMsgIdx === i ? botCopy.stopVoice : botCopy.playVoice}
                     </button>
                   </div>
                 )}
@@ -2042,8 +2126,8 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
                       <span>
                         📍{' '}
                         {(msg.actionReport.latitude ?? gpsData.latitude) != null
-                          ? `${(msg.actionReport.location?.streetName || gpsData.location?.streetName || 'GPS Locked')} (${Number(msg.actionReport.latitude ?? gpsData.latitude).toFixed(4)}, ${Number(msg.actionReport.longitude ?? gpsData.longitude).toFixed(4)})`
-                          : 'GPS not locked yet'}
+                          ? `${(msg.actionReport.location?.streetName || gpsData.location?.streetName || 'GPS')} (${Number(msg.actionReport.latitude ?? gpsData.latitude).toFixed(4)}, ${Number(msg.actionReport.longitude ?? gpsData.longitude).toFixed(4)})`
+                          : botCopy.gpsNotLocked}
                       </span>
                       <button
                         type="button"
@@ -2079,7 +2163,7 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
                           flexShrink: 0,
                         }}
                       >
-                        🔄 GPS
+                        {botCopy.gpsRefresh}
                       </button>
                     </div>
                     <button
@@ -2097,14 +2181,14 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
                         cursor: 'pointer',
                       }}
                     >
-                      🎫 Raise Civic Token Now (+25 pts)
+                      {botCopy.raiseTokenBtn}
                     </button>
                   </div>
                 )}
                 {msg.raisedTokenId && (
                   <div style={{ marginTop: '6px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
                     <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#065f46' }}>
-                      ✅ Token Raised: {msg.raisedTokenId}
+                      {botCopy.tokenRaised}: {msg.raisedTokenId}
                     </div>
                     {msg.raisedRecord && (
                       <button
@@ -2112,14 +2196,14 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
                         onClick={() => sendIssueViaWhatsApp(msg.raisedRecord)}
                         style={{ padding: '5px 8px', borderRadius: '6px', border: 'none', background: '#16a34a', color: '#fff', fontWeight: 700, fontSize: '11.5px', cursor: 'pointer' }}
                       >
-                        💬 Send Token to WhatsApp
+                        {botCopy.sendWhatsApp}
                       </button>
                     )}
                   </div>
                 )}
               </div>
             ))}
-            {isLoading && <div style={{ alignSelf: 'flex-start', color: '#64748b', fontSize: '12px' }}>CivicBot is thinking...</div>}
+            {isLoading && <div style={{ alignSelf: 'flex-start', color: '#64748b', fontSize: '12px' }}>{botCopy.thinking}</div>}
             <div ref={messagesEndRef} />
           </div>
 
@@ -2130,14 +2214,14 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
               onClick={startChatCamera}
               style={{ flex: 1, padding: '6px 5px', borderRadius: '7px', border: '1px solid #10b981', background: '#ecfdf5', color: '#065f46', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer' }}
             >
-              📷 Camera
+              {botCopy.cameraBtn}
             </button>
             <button
               type="button"
               onClick={() => document.getElementById('chatGalleryInput')?.click()}
               style={{ flex: 1, padding: '6px 5px', borderRadius: '7px', border: '1px solid #3b82f6', background: '#eff6ff', color: '#1d4ed8', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer' }}
             >
-              🖼️ Gallery
+              {botCopy.galleryBtn}
             </button>
             <button
               type="button"
@@ -2155,12 +2239,12 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
                 cursor: 'pointer',
               }}
             >
-              {voiceChatMode ? '⏹️ End Voice' : '📞 Live Voice'}
+              {voiceChatMode ? botCopy.endVoiceBtn : botCopy.liveVoiceBtn}
             </button>
           </div>
 
           <div style={{ padding: '6px 8px', background: '#f1f5f9', borderTop: '1px solid #e2e8f0', display: 'flex', gap: '5px', overflowX: 'auto' }}>
-            {QUICK_PROMPTS.map((qp) => (
+            {botCopy.quickPrompts.map((qp) => (
               <button
                 key={qp}
                 type="button"
