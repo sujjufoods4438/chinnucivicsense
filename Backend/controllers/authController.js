@@ -124,7 +124,9 @@ exports.loginAdmin = async (req, res) => {
     }
 
     // Fallback to .env admin credentials if not found in DB
-    if (!isValid && email === process.env.ADMIN_EMAIL && password === process.env.ADMIN_PASSWORD) {
+    const envAdminEmail = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+    const envAdminPassword = String(process.env.ADMIN_PASSWORD || '');
+    if (!isValid && envAdminEmail && email === envAdminEmail && password === envAdminPassword) {
       isValid = true;
     }
 

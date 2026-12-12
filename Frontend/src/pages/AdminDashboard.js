@@ -74,16 +74,23 @@ function AdminDashboard() {
       const response = await axios.get(`${API_URL}/issues`, {
         headers: {
           Authorization: `Bearer ${adminToken}`
-        }
+        },
+        timeout: 15000,
       });
-      setIssues(response.data.data);
+      setIssues(Array.isArray(response.data?.data) ? response.data.data : []);
     } catch (err) {
+      if (err.response?.status === 401 || err.response?.status === 403) {
+        localStorage.removeItem('adminToken');
+        localStorage.removeItem('adminUser');
+        navigate('/admin-login');
+        return;
+      }
       setError('Failed to fetch issues');
       console.error(err);
     } finally {
       setLoading(false);
     }
-  }, [adminToken]);
+  }, [adminToken, navigate]);
 
   const fetchStatistics = useCallback(async () => {
     try {
@@ -106,24 +113,31 @@ function AdminDashboard() {
     fetchIssues();
     fetchStatistics();
 
-    // Request notification permission and subscribe to push
+    // Request notification permission and subscribe to push safely
     if ('serviceWorker' in navigator && 'PushManager' in window) {
-      navigator.serviceWorker.ready.then((registration) => {
-        registration.pushManager.getSubscription().then((existingSubscription) => {
-          if (!existingSubscription) {
-            registration.pushManager.subscribe({
-              userVisibleOnly: true,
-              applicationServerKey: urlBase64ToUint8Array('BNFv81Fm-YtTS4CRN9I2SLiDJ1lsM5ALR3qJ4SJCHgP2teBhGq_ds9HJbXoPxlBWfcQzCbTqHHMmXg50rhrWs9M')
-            }).then((subscription) => {
-              fetch(`${API_URL}/subscribe`, {
-                method: 'POST',
-                body: JSON.stringify(subscription),
-                headers: { 'Content-Type': 'application/json' }
-              });
-            });
-          }
+      navigator.serviceWorker.ready
+        .then((registration) => {
+          return registration.pushManager.getSubscription().then((existingSubscription) => {
+            if (!existingSubscription) {
+              return registration.pushManager
+                .subscribe({
+                  userVisibleOnly: true,
+                  applicationServerKey: urlBase64ToUint8Array('BNFv81Fm-YtTS4CRN9I2SLiDJ1lsM5ALR3qJ4SJCHgP2teBhGq_ds9HJbXoPxlBWfcQzCbTqHHMmXg50rhrWs9M')
+                })
+                .then((subscription) => {
+                  return fetch(`${API_URL}/subscribe`, {
+                    method: 'POST',
+                    body: JSON.stringify(subscription),
+                    headers: { 'Content-Type': 'application/json' }
+                  });
+                });
+            }
+            return null;
+          });
+        })
+        .catch(() => {
+          // Ignore push subscription errors on unsupported/denied browsers
         });
-      });
     }
 
     // Socket.io Real-time connection
@@ -467,17 +481,17 @@ function AdminDashboard() {
         </div>
         <div style={{ height: '400px', width: '100%', marginBottom: '30px', borderRadius: '8px', overflow: 'hidden', boxShadow: '0 2px 10px rgba(0,0,0,0.1)' }}>
           <MapContainer center={[16.506174, 80.648015]} zoom={12} style={{ height: '100%', width: '100%' }}>
-            <HeatmapLayer
-              fitBoundsOnLoad
-              fitBoundsOnUpdate
-              points={issues.filter(i => i.location && i.location.latitude && i.location.longitude)}
-              longitudeExtractor={m => m.location.longitude}
-              latitudeExtractor={m => m.location.latitude}
-              intensityExtractor={m => parseFloat(m.priority === 'critical' ? 1.0 : m.priority === 'high' ? 0.8 : m.priority === 'medium' ? 0.5 : 0.2)}
-              radius={25}
-              blur={15}
-              max={1.0}
-            />
+            {issues.filter((i) => i?.location?.latitude && i?.location?.longitude).length > 0 && (
+              <HeatmapLayer
+                points={issues.filter((i) => i?.location?.latitude && i?.location?.longitude)}
+                longitudeExtractor={(m) => m.location.longitude}
+                latitudeExtractor={(m) => m.location.latitude}
+                intensityExtractor={(m) => parseFloat(m.priority === 'critical' ? 1.0 : m.priority === 'high' ? 0.8 : m.priority === 'medium' ? 0.5 : 0.2)}
+                radius={25}
+                blur={15}
+                max={1.0}
+              />
+            )}
             <TileLayer
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -548,7 +562,7 @@ function AdminDashboard() {
                   </div>
                 )}
                 <p><strong>Description:</strong> {issue.description}</p>
-                <p><strong>Location:</strong> {issue.location.streetName}, {issue.location.city}</p>
+                <p><strong>Location:</strong> {issue.location?.streetName || '—'}, {issue.location?.city || '—'}</p>
                 <p><strong>Reporter:</strong> {issue.reportedBy?.name || 'Unknown'}</p>
                 <p><strong>Reported on:</strong> {new Date(issue.createdAt).toLocaleDateString()}</p>
 
@@ -597,12 +611,12 @@ function AdminDashboard() {
               <p><strong>Reporter Phone:</strong> {selectedIssue.reportedBy?.phone || 'N/A'}</p>
               
               <h3>Location:</h3>
-              <p>Street: {selectedIssue.location.streetName}</p>
-              <p>Area: {selectedIssue.location.area}</p>
-              <p>City: {selectedIssue.location.city}</p>
-              <p>District: {selectedIssue.location.district}</p>
-              <p>State: {selectedIssue.location.state}</p>
-              <p>Municipality: {selectedIssue.location.municipality}</p>
+              <p>Street: {selectedIssue.location?.streetName || '—'}</p>
+              <p>Area: {selectedIssue.location?.area || '—'}</p>
+              <p>City: {selectedIssue.location?.city || '—'}</p>
+              <p>District: {selectedIssue.location?.district || '—'}</p>
+              <p>State: {selectedIssue.location?.state || '—'}</p>
+              <p>Municipality: {selectedIssue.location?.municipality || '—'}</p>
               
               {selectedIssue.comments && (
                 <p><strong>Comments:</strong> {selectedIssue.comments}</p>

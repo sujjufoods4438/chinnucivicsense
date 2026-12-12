@@ -1,58 +1,85 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import '../styles/Auth.css';
-import { API_BASE_URL, API_URL } from "../config";
+import { API_BASE_URL, API_URL } from '../config';
 import LanguageSelector from '../components/LanguageSelector';
 
 function AdminLogin() {
   const { t } = useTranslation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
+  // If a valid admin session already exists, redirect straight to Admin Dashboard
+  useEffect(() => {
+    const existingToken = localStorage.getItem('adminToken');
+    if (existingToken && existingToken.split('.').length === 3) {
+      navigate('/admin-dashboard');
+    }
+  }, [navigate]);
+
   const handleAdminLogin = async (e) => {
     e.preventDefault();
     setError('');
-    setLoading(true);
 
+    const trimmedEmail = email.trim().toLowerCase();
+    if (!trimmedEmail || !password) {
+      setError('Please enter both admin email and password.');
+      return;
+    }
+
+    setLoading(true);
     const maxRetries = 3;
+
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
       try {
-        const trimmedEmail = email.trim().toLowerCase();
-        const response = await axios.post(`${API_URL}/auth/admin-login`, {
-          email: trimmedEmail,
-          password
-        });
+        const response = await axios.post(
+          `${API_URL}/auth/admin-login`,
+          { email: trimmedEmail, password },
+          { timeout: 15000 }
+        );
 
-        if (response.data.success) {
+        if (response.data?.success && response.data?.token) {
           localStorage.setItem('adminToken', response.data.token);
-          localStorage.setItem('adminUser', JSON.stringify(response.data.user));
+          localStorage.setItem('adminUser', JSON.stringify(response.data.user || { email: trimmedEmail, role: 'admin' }));
+          setLoading(false);
           navigate('/admin-dashboard');
           return;
         }
+
+        setError(response.data?.message || 'Admin login failed');
+        setLoading(false);
+        return;
       } catch (err) {
-        console.log(`Admin login attempt ${attempt} failed:`, err.message);
+        // Fail immediately on 4xx client/credential errors instead of freezing for 6+ seconds
+        if (err.response && err.response.status >= 400 && err.response.status < 500) {
+          const errorMsg = err.response.data?.message || err.response.data?.error || 'Invalid admin credentials';
+          setError(`❌ ${errorMsg}. Verify you are using an authorized Admin email & password.`);
+          setLoading(false);
+          return;
+        }
+
         if (attempt === maxRetries) {
-          console.error('All admin login attempts failed:', err);
           if (err.response) {
-            const errorMsg = err.response.data.message || err.response.data.error || 'Admin login failed';
-            setError(errorMsg);
+            setError(err.response.data?.message || err.response.data?.error || 'Admin login server error');
           } else if (err.request) {
-            setError(`Backend waking up... Try again in 60s (${API_BASE_URL})`);
+            setError(`Backend waking up or unreachable... Try again in 30s (${API_BASE_URL})`);
           } else {
             setError('Connection error: ' + err.message);
           }
-          break;
+          setLoading(false);
+          return;
         }
-        
-        await new Promise(resolve => setTimeout(resolve, 2000 * attempt));
-      };
+
+        await new Promise((resolve) => setTimeout(resolve, 1500 * attempt));
+      }
     }
-    
+
     setLoading(false);
   };
 
@@ -70,17 +97,42 @@ function AdminLogin() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              placeholder="Enter admin email"
+              autoComplete="username"
               required
             />
           </div>
           <div className="form-group">
             <label>{t('cs2.login.passwordLabel')}:</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter admin password"
+                autoComplete="current-password"
+                style={{ width: '100%', paddingRight: '42px' }}
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                style={{
+                  position: 'absolute',
+                  right: '8px',
+                  background: 'transparent',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontSize: '15px',
+                  padding: '4px',
+                  width: 'auto',
+                  color: '#475569',
+                }}
+              >
+                {showPassword ? '🙈' : '👁️'}
+              </button>
+            </div>
           </div>
           {error && <p className="error">{error}</p>}
           <button type="submit" disabled={loading}>
