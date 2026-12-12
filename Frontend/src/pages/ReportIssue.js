@@ -469,15 +469,21 @@ function ReportIssue() {
 
         if (geminiOutcome?.analyzed && geminiOutcome.analysis) {
           const geminiAnalysis = geminiOutcome.analysis;
-          const isSpoofFlag =
-            geminiAnalysis.spoofType &&
-            !['none', 'selfie_or_indoor', 'non_civic'].includes(geminiAnalysis.spoofType);
-          if (geminiAnalysis.isAIOrFake || geminiAnalysis.isRealPhoto === false || isSpoofFlag) {
+          const isExplicitFakeSpoof =
+            geminiAnalysis.spoofType === 'ai_generated' ||
+            geminiAnalysis.spoofType === 'phone_or_monitor_spoof' ||
+            geminiAnalysis.spoofType === 'printed_photo' ||
+            geminiAnalysis.spoofType === 'stock_or_web_fake' ||
+            geminiAnalysis.spoofType === 'screenshot';
+
+          if (geminiAnalysis.isHumanOrSelfie && !isExplicitFakeSpoof) {
+            const humanMsg = geminiAnalysis.fakeReason || 'Human / indoor portrait detected — this is not a road or civic issue! Please upload or capture a real outdoor civic issue photo.';
+            setFaceWarning(true);
             setAiResult({
-              type: 'ai_generated',
-              confidence: 96,
-              reason: geminiAnalysis.fakeReason || 'Gemini Vision detected AI-generated, screen spoof, or fake imagery.',
-              rejectionReasons: [geminiAnalysis.fakeReason || `Gemini Vision flagged ${geminiAnalysis.spoofType || 'fake/AI-generated/screen'} image`],
+              type: 'invalid_content',
+              confidence: 95,
+              reason: humanMsg,
+              rejectionReasons: [humanMsg],
               scores: detection.scores,
             });
             setFormData((prev) => ({ ...prev, image: null, issueType: '', title: '', description: '' }));
@@ -490,19 +496,42 @@ function ReportIssue() {
             setContentCheckResult(null);
             setAiDetecting(false);
             setSuccess('');
-            setAiStatusMessage(`🚫 Rejected by Gemini Vision: ${geminiAnalysis.fakeReason || 'Fake / AI-generated / Screen spoof image'}`);
+            setAiStatusMessage(`🚫 ${humanMsg}`);
             return false;
           }
 
-          if (geminiAnalysis.isHumanOrSelfie || geminiAnalysis.isCivic === false) {
-            const rejectMsg = geminiAnalysis.fakeReason || (geminiAnalysis.isHumanOrSelfie
-              ? 'Human portrait / selfie detected by Gemini Vision. Only outdoor civic issue photos are allowed.'
-              : 'Non-civic photo detected by Gemini Vision. Please capture Garbage, Pothole, Water Leak, Streetlight, Open Drain, or Damaged Road.');
+          if (geminiAnalysis.isAIOrFake || geminiAnalysis.isRealPhoto === false || isExplicitFakeSpoof) {
+            const fakeMsg = geminiAnalysis.fakeReason || 'Gemini Vision detected AI-generated, screen spoof, or fake imagery.';
             setFaceWarning(Boolean(geminiAnalysis.isHumanOrSelfie));
+            setAiResult({
+              type: 'ai_generated',
+              confidence: 96,
+              reason: fakeMsg,
+              rejectionReasons: [fakeMsg],
+              scores: detection.scores,
+            });
+            setFormData((prev) => ({ ...prev, image: null, issueType: '', title: '', description: '' }));
+            setPreviewSrc(null);
+            setImageDataUrl(null);
+            setPhotoSource(null);
+            setCapturedAt(null);
+            setCivicMatched(false);
+            setCivicConfidence(0);
+            setContentCheckResult(null);
+            setAiDetecting(false);
+            setSuccess('');
+            setAiStatusMessage(`🚫 Rejected by Gemini Vision: ${fakeMsg}`);
+            return false;
+          }
+
+          if (geminiAnalysis.isCivic === false) {
+            const rejectMsg = geminiAnalysis.fakeReason ||
+              'Not a civic issue — no Garbage, Pothole, Water Leak, Streetlight, Open Drain, or Damaged Road detected.';
             setAiResult({
               type: 'invalid_content',
               confidence: 92,
               reason: rejectMsg,
+              rejectionReasons: [rejectMsg],
               scores: detection.scores,
             });
             setFormData((prev) => ({ ...prev, image: null, issueType: '', title: '', description: '' }));
@@ -1789,18 +1818,37 @@ function ReportIssue() {
                 </div>
               )}
 
+              {!previewSrc && aiStatusMessage && !aiDetecting && (
+                <div style={{
+                  marginTop: 12,
+                  padding: '10px 14px',
+                  borderRadius: 8,
+                  background: aiStatusMessage.includes('🚫') ? '#fef2f2' : '#eff6ff',
+                  border: `1px solid ${aiStatusMessage.includes('🚫') ? '#fecaca' : '#93c5fd'}`,
+                  color: aiStatusMessage.includes('🚫') ? '#991b1b' : '#1e40af',
+                  fontWeight: 700,
+                  fontSize: 13
+                }}>
+                  {aiStatusMessage}
+                </div>
+              )}
+
               {faceWarning && (
                 <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 8, background: '#fefce8', border: '1px solid #f59e0b', color: '#92400e', fontWeight: 700 }}>
                   {t('reportIssue.faceWarning')}
                 </div>
               )}
 
-              {aiResult && (aiResult.type === 'ai_generated' || aiResult.type === 'google_image') && !aiDetecting && (
+              {aiResult && (aiResult.type === 'ai_generated' || aiResult.type === 'google_image' || aiResult.type === 'invalid_content') && !aiDetecting && (
                 <div style={{ marginTop: 12, padding: '14px 16px', background: '#fef2f2', borderRadius: 10, border: '2px solid #ef4444', color: '#991b1b', fontSize: 13 }}>
                   <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 6 }}>
                     {aiResult.type === 'google_image'
                       ? '🚫 Stock / Downloaded Web Image Rejected'
-                      : '🚫 AI-Generated / Non-Camera Image Rejected'}
+                      : aiResult.type === 'invalid_content'
+                        ? (faceWarning
+                            ? '🚫 Human / Portrait Detected — Not a Road or Civic Issue'
+                            : '🚫 Non-Civic Image Rejected — Not a Civic Problem')
+                        : '🚫 Fake / AI-Generated / Screen Spoof Image Rejected'}
                   </div>
                   {aiResult.rejectionReasons && aiResult.rejectionReasons.length > 0 ? (
                     <ul style={{ margin: '0 0 10px 18px', padding: 0, lineHeight: 1.55 }}>
@@ -1812,7 +1860,7 @@ function ReportIssue() {
                     <div style={{ marginBottom: 10 }}>{aiResult.reason}</div>
                   )}
                   <div style={{ fontSize: 12, color: '#7f1d1d', background: '#fee2e2', padding: '8px 10px', borderRadius: 6, fontWeight: 600 }}>
-                    ✅ Accepted photos: Live Camera Capture OR a real photo from your Gallery.
+                    ✅ Accepted photos: Real outdoor civic issue photo (Garbage, Pothole, Water Leak, Streetlight, Open Drain, Damaged Road) via Live Camera or Gallery.
                   </div>
                 </div>
               )}
@@ -1832,39 +1880,6 @@ function ReportIssue() {
                       : `⚠️ Content Review: ${contentCheckResult.reason}`}
                   </div>
                   <div style={{ marginTop: 4, fontSize: 12, color: '#4b5563' }}>{contentCheckResult.reason}</div>
-                </div>
-              )}
-
-              {aiResult && aiResult.type === 'invalid_content' && (
-                <div style={{ marginTop: 10, padding: '12px 16px', background: '#fef3c7', borderRadius: 8, border: '1px solid #f59e0b' }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: '#92400e', marginBottom: 6 }}>
-                    If this is a genuine civic issue, provide an override reason:
-                  </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <input
-                      type="text"
-                      placeholder="Explain why this photo shows a civic issue"
-                      value={overrideReason}
-                      onChange={(e) => setOverrideReason(e.target.value)}
-                      style={{ flex: 1, padding: '6px 10px', fontSize: 12, borderRadius: 4, border: '1px solid #d97706' }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setOverrideMode(!overrideMode)}
-                      style={{
-                        padding: '6px 12px',
-                        borderRadius: 4,
-                        border: '1px solid #d97706',
-                        background: overrideMode ? '#d97706' : 'transparent',
-                        color: overrideMode ? '#fff' : '#d97706',
-                        fontWeight: 600,
-                        fontSize: 12,
-                        cursor: 'pointer'
-                      }}
-                    >
-                      {overrideMode ? '✓ Override Enabled' : 'Enable Override'}
-                    </button>
-                  </div>
                 </div>
               )}
 
