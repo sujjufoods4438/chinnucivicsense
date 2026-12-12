@@ -797,13 +797,13 @@ export async function classifyCivicContent(predictions = [], file = null, imgEle
   const documentScore = docMatches.length > 0 && topConf >= 0.15 ? Math.round(Math.max(58, topConf * 100)) : 0;
   const nonCivicObjScore = nonCivicMatches.length > 0 && topConf >= 0.2 ? Math.round(Math.max(58, topConf * 100)) : 0;
 
-  const isHuman = (humanMatches.length > 0 && bestSemanticScore < 40) || (centerSkinRatio >= 0.24 && humanMatches.length > 0) || (centerSkinRatio >= 0.34 && bestSemanticScore < 25);
+  const isHuman = (humanMatches.length > 0 && bestSemanticScore < 70) || (centerSkinRatio >= 0.22 && humanMatches.length > 0) || (centerSkinRatio >= 0.30 && bestSemanticScore < 30);
   const isDocument = documentScore >= 50 && bestSemanticScore < 35;
   const isNonCivicObject =
     (nonCivicObjScore >= 50 && bestSemanticScore < 25) ||
-    (safePreds.length > 0 && bestSemanticScore === 0 && !isHuman && !isDocument && bestScore < 22);
+    (safePreds.length > 0 && bestSemanticScore === 0 && !isHuman && !isDocument && bestScore < 24);
 
-  const isCivic = !isHuman && !isDocument && !isNonCivicObject && (bestSemanticScore > 0 || bestScore >= 18);
+  const isCivic = !isHuman && !isDocument && !isNonCivicObject && (bestSemanticScore > 0 || bestScore >= 24);
 
   // Determine exact civic type (never blindly fall back to damaged_road without civic signal)
   const civicType = bestScore >= 12 ? bestType : 'other';

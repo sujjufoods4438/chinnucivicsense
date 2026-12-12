@@ -1276,7 +1276,18 @@ function ReportIssue() {
             </button>
             <h2 style={{ margin: 0 }}>{t('reportIssue.title')}</h2>
           </div>
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <span style={{
+              fontSize: '12px',
+              fontWeight: 700,
+              padding: '4px 10px',
+              borderRadius: '20px',
+              background: getConfiguredGeminiKey() ? '#ede9fe' : '#fef3c7',
+              color: getConfiguredGeminiKey() ? '#5b21b6' : '#92400e',
+              border: `1px solid ${getConfiguredGeminiKey() ? '#c4b5fd' : '#fcd34d'}`
+            }}>
+              {getConfiguredGeminiKey() ? '✨ Gemini Vision Active' : '⚠️ Gemini Key Missing'}
+            </span>
             <span style={{
               fontSize: '12px',
               fontWeight: 700,
