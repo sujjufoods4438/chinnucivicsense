@@ -490,13 +490,14 @@ function ReportIssue() {
           return false;
         }
 
-        // 2. Optional Gemini Vision classification if API key is configured
+        // 2. Gemini Vision Fake/AI + Civic Verification (uses .env REACT_APP_GEMINI_API_KEY or in-app key)
         try {
-          const apiKey = process.env.REACT_APP_GEMINI_API_KEY;
-          if (apiKey && apiKey !== 'YOUR_API_KEY') {
-            setAiStatusMessage('✨ Running Gemini Vision civic analysis...');
+          const apiKey =
+            (process.env.REACT_APP_GEMINI_API_KEY || '').trim() ||
+            (localStorage.getItem('civicsense_gemini_api_key') || '').trim();
+          if (apiKey && apiKey !== 'YOUR_API_KEY' && apiKey !== 'your_gemini_api_key_here') {
+            setAiStatusMessage('✨ Running Gemini Vision fake-photo & civic issue analysis...');
             const genAI = new GoogleGenerativeAI(apiKey);
-            const geminiModel = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
 
             const base64Data = await new Promise((resolve) => {
               const reader = new FileReader();
@@ -504,62 +505,140 @@ function ReportIssue() {
               reader.readAsDataURL(fileToUse);
             });
 
-            const prompt = `You are an expert civic issue analyst. Analyze this image and identify the exact civic issue. Return ONLY valid JSON with no markdown:
-{"isCivic": true, "issueType": "one of [garbage, pothole, road_crack, streetlight, water_leak, open_drain, damaged_road]", "title": "A clear concise title naming the exact civic issue", "description": "A thorough 2-3 sentence municipal report describing the issue, severity, and public impact"}`;
+            const prompt = `You are a strict forensic municipal civic-issue image inspector. Examine this photo carefully and return ONLY valid raw JSON (no markdown, no code fences):
+{
+  "isRealPhoto": true or false (false if AI-generated, synthetic, screenshot, cartoon, illustration, or heavily edited fake),
+  "isAIOrFake": true or false (true if AI-generated, CGI, screenshot of a phone/PC, or web-downloaded fake),
+  "isHumanOrSelfie": true or false (true if the main subject is a person/selfie/face/portrait or indoor room/classroom),
+  "isCivic": true or false (true ONLY if it clearly shows an outdoor civic issue: garbage, pothole, road_crack, streetlight, water_leak, open_drain, or damaged_road),
+  "fakeReason": "short clear reason if rejected, else empty string",
+  "issueType": "one of [garbage, pothole, road_crack, streetlight, water_leak, open_drain, damaged_road] or other",
+  "title": "concise municipal title naming the civic issue",
+  "description": "2-3 sentence report describing exact issue, severity, and public impact"
+}`;
 
-            const result = await geminiModel.generateContent([
-              prompt,
-              { inlineData: { data: base64Data, mimeType: fileToUse.type || 'image/jpeg' } },
-            ]);
-            const text = result.response.text();
-            const jsonStr = text.replace(/```json/g, '').replace(/```/g, '').trim();
-            const geminiAnalysis = JSON.parse(jsonStr);
+            let geminiAnalysis = null;
+            const geminiModels = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+            for (const modelName of geminiModels) {
+              try {
+                const geminiModel = genAI.getGenerativeModel({ model: modelName });
+                const result = await geminiModel.generateContent([
+                  prompt,
+                  { inlineData: { data: base64Data, mimeType: fileToUse.type || 'image/jpeg' } },
+                ]);
+                const text = result.response.text();
+                const jsonMatch = text.replace(/```json/gi, '').replace(/```/g, '').match(/\{[\s\S]*\}/);
+                if (jsonMatch) {
+                  geminiAnalysis = JSON.parse(jsonMatch[0]);
+                  break;
+                }
+              } catch {
+                // try next Gemini model
+              }
+            }
 
-            if (geminiAnalysis && geminiAnalysis.isCivic) {
-              const cleanType = VALID_ISSUE_TYPES.includes(geminiAnalysis.issueType)
-                ? geminiAnalysis.issueType
-                : 'garbage';
-              const fallbackContent = generateCivicReportContent(cleanType, {
-                location: formData.location,
-                confidence: 97,
-              });
-              const cleanTitle =
-                geminiAnalysis.title && !/^untitled$/i.test(geminiAnalysis.title.trim())
-                  ? geminiAnalysis.title.trim()
-                  : fallbackContent.title;
-              const cleanDesc =
-                geminiAnalysis.description && geminiAnalysis.description.trim().length >= 20
-                  ? geminiAnalysis.description.trim()
-                  : fallbackContent.description;
+            if (geminiAnalysis) {
+              if (geminiAnalysis.isAIOrFake || geminiAnalysis.isRealPhoto === false) {
+                setAiResult({
+                  type: 'ai_generated',
+                  confidence: 95,
+                  reason: geminiAnalysis.fakeReason || 'Gemini Vision detected AI-generated, screenshot, or fake imagery.',
+                  rejectionReasons: [geminiAnalysis.fakeReason || 'Gemini Vision flagged fake/AI-generated/screenshot image'],
+                  scores: detection.scores,
+                });
+                setFormData((prev) => ({ ...prev, image: null, issueType: '', title: '', description: '' }));
+                setPreviewSrc(null);
+                setImageDataUrl(null);
+                setPhotoSource(null);
+                setCapturedAt(null);
+                setCivicMatched(false);
+                setCivicConfidence(0);
+                setContentCheckResult(null);
+                setAiDetecting(false);
+                setAiStatusMessage(`🚫 Rejected by Gemini Vision: ${geminiAnalysis.fakeReason || 'Fake / AI-generated / Screenshot image'}`);
+                return false;
+              }
 
-              setCivicConfidence(97);
-              setCivicMatched(true);
-              setContentCheckResult({
-                isCivic: true,
-                isHuman: false,
-                isDocument: false,
-                civicType: cleanType,
-                categoryLabel: getCategoryMeta(cleanType).label,
-                civicScore: 97,
-                reason: `AI Vision detected: ${getCategoryMeta(cleanType).label}`,
-                topLabel: getCategoryMeta(cleanType).label,
-              });
-              setFormData((prev) => ({
-                ...prev,
-                issueType: cleanType,
-                title: cleanTitle,
-                description: cleanDesc,
-              }));
-              setAiStatusMessage(`✅ AI detected "${getCategoryMeta(cleanType).label}" — Title & Description auto-filled!`);
-              setAiResult({
-                type: 'real',
-                confidence: detection.confidence,
-                reason: detection.reason,
-                scores: detection.scores,
-                googleCheck: detection.googleCheck,
-              });
-              setAiDetecting(false);
-              return true;
+              if (geminiAnalysis.isHumanOrSelfie || geminiAnalysis.isCivic === false) {
+                const rejectMsg = geminiAnalysis.fakeReason || (geminiAnalysis.isHumanOrSelfie
+                  ? 'Human portrait / selfie detected by Gemini Vision. Only outdoor civic issue photos are allowed.'
+                  : 'Non-civic photo detected by Gemini Vision. Please capture Garbage, Pothole, Water Leak, Streetlight, Open Drain, or Damaged Road.');
+                setFaceWarning(Boolean(geminiAnalysis.isHumanOrSelfie));
+                setAiResult({
+                  type: 'invalid_content',
+                  confidence: 92,
+                  reason: rejectMsg,
+                  scores: detection.scores,
+                });
+                setFormData((prev) => ({ ...prev, image: null, issueType: '', title: '', description: '' }));
+                setCivicMatched(false);
+                setCivicConfidence(0);
+                setAiDetecting(false);
+                setAiStatusMessage(`🚫 ${rejectMsg}`);
+                return false;
+              }
+
+              if (geminiAnalysis.isCivic) {
+                const cleanType = VALID_ISSUE_TYPES.includes(geminiAnalysis.issueType)
+                  ? geminiAnalysis.issueType
+                  : 'garbage';
+                const catMeta = getCategoryMeta(cleanType);
+                const fallbackContent = generateCivicReportContent(cleanType, {
+                  location: formData.location,
+                  confidence: 98,
+                });
+                const cleanTitle =
+                  geminiAnalysis.title && !/^untitled$/i.test(geminiAnalysis.title.trim())
+                    ? geminiAnalysis.title.trim()
+                    : fallbackContent.title;
+                const cleanDesc =
+                  geminiAnalysis.description && geminiAnalysis.description.trim().length >= 20
+                    ? geminiAnalysis.description.trim()
+                    : fallbackContent.description;
+
+                const blur = detectBlurryPhoto(imageElement);
+                const metrics = estimateCivicMetrics(cleanType, imageElement);
+                const pHash = computePerceptualHash(imageElement);
+                const reused = checkReusedImage(pHash);
+                const sha256 = await computeEvidenceSHA256(fileToUse);
+
+                setBlurInfo(blur);
+                setCivicMetric(metrics);
+                setImagePHash(pHash);
+                setReuseWarning(reused.isReused ? reused : null);
+                setEvidenceHash(sha256);
+
+                setCivicConfidence(98);
+                setCivicMatched(true);
+                setContentCheckResult({
+                  isCivic: true,
+                  isHuman: false,
+                  isDocument: false,
+                  civicType: cleanType,
+                  categoryLabel: catMeta.label,
+                  civicScore: 98,
+                  reason: `Gemini Vision verified real civic issue: ${catMeta.label}`,
+                  topLabel: catMeta.label,
+                });
+                setFormData((prev) => ({
+                  ...prev,
+                  issueType: cleanType,
+                  title: cleanTitle,
+                  description: cleanDesc,
+                }));
+                setAiStatusMessage(`✅ Gemini Vision verified real "${catMeta.label}" photo — Title & Description auto-filled!`);
+                setAiResult({
+                  type: 'real',
+                  confidence: detection.confidence,
+                  reason: detection.reason,
+                  scores: detection.scores,
+                  exifInfo: detection.exifInfo,
+                  timestampLabel: detection.timestampLabel,
+                  googleCheck: detection.googleCheck,
+                });
+                setAiDetecting(false);
+                return true;
+              }
             }
           }
         } catch (geminiErr) {
