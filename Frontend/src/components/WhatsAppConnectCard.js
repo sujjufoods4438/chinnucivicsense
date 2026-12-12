@@ -24,7 +24,7 @@ function WhatsAppConnectCard({ compact = false, onToast, onReportsSynced }) {
   const [activeView, setActiveView] = useState('bridge');
   const [config, setConfig] = useState(getWhatsAppConfig);
   const [citizenInput, setCitizenInput] = useState(config.citizenPhone || '');
-  const [helplineInput, setHelplineInput] = useState(config.helplinePhone || '919999999999');
+  const [helplineInput, setHelplineInput] = useState(config.helplinePhone || '918885856060');
   const [quickCat, setQuickCat] = useState('garbage');
   const [quickStreet, setQuickStreet] = useState('MG Road, Benz Circle');
   const [quickNote, setQuickNote] = useState('');
@@ -187,9 +187,9 @@ function WhatsAppConnectCard({ compact = false, onToast, onReportsSynced }) {
     setConfig(next);
   };
 
-  const qrUrl = getWhatsAppQRUrl(config.helplinePhone);
+  const qrUrl = getWhatsAppQRUrl(helplineInput || config.helplinePhone || '918885856060');
   const apiLinks = getWhatsAppIntegrationLinks(
-    citizenInput || config.citizenPhone || helplineInput || config.helplinePhone
+    helplineInput || config.helplinePhone || '918885856060'
   );
 
   const copyLink = async (label, value) => {
@@ -300,107 +300,44 @@ function WhatsAppConnectCard({ compact = false, onToast, onReportsSynced }) {
 
       {activeView === 'bridge' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          {/* Real WhatsApp / WhatsApp Web -> Website Redirect Banner */}
+          {/* Primary Scan-to-Chat QR for WhatsApp Live Agent (+91 88858 56060) */}
           <div
             style={{
               padding: '16px',
               borderRadius: '12px',
-              background: 'rgba(15,23,42,0.82)',
-              border: '1px solid rgba(34,197,94,0.4)',
+              background: 'rgba(15,23,42,0.88)',
+              border: '1px solid rgba(34,197,94,0.55)',
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
               gap: '16px',
               alignItems: 'center',
             }}
           >
-            {/* Left: Real WhatsApp Linked-Device QR (or Connected Badge) */}
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', textAlign: 'center' }}>
-              {bridge.status === 'connected' ? (
-                <div
-                  style={{
-                    padding: '18px',
-                    borderRadius: '12px',
-                    background: 'rgba(16,185,129,0.16)',
-                    border: '1px solid #10b981',
-                    width: '100%',
-                  }}
-                >
-                  <div style={{ fontSize: '30px' }}>🟢</div>
-                  <div style={{ fontWeight: 900, fontSize: '15px', color: '#4ade80', marginTop: '4px' }}>
-                    WhatsApp Linked to CivicSense!
-                  </div>
-                  <div style={{ fontSize: '12.5px', color: '#e2e8f0', marginTop: '4px' }}>
-                    +{bridge.connectedPhone} ({bridge.connectedName})
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleDisconnectBridge}
-                    style={{
-                      marginTop: '10px',
-                      padding: '6px 12px',
-                      borderRadius: '8px',
-                      border: '1px solid #ef4444',
-                      background: 'rgba(239,68,68,0.16)',
-                      color: '#fca5a5',
-                      fontWeight: 800,
-                      fontSize: '11.5px',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    🔌 Unlink / New QR
-                  </button>
-                </div>
-              ) : bridge.reachable && bridge.qr ? (
-                <>
-                  <div style={{ background: '#fff', padding: '10px', borderRadius: '12px', boxShadow: '0 6px 20px rgba(0,0,0,0.4)' }}>
-                    <QRCodeCanvas value={bridge.qr} size={172} />
-                  </div>
-                  <div style={{ fontSize: '11.5px', color: '#86efac', fontWeight: 800 }}>
-                    📱 Scan with WhatsApp → Linked Devices → Link a Device
-                  </div>
-                </>
-              ) : (
-                <div
-                  style={{
-                    padding: '16px',
-                    borderRadius: '12px',
-                    background: 'rgba(245,158,11,0.14)',
-                    border: '1px solid #f59e0b',
-                    width: '100%',
-                    fontSize: '12px',
-                    color: '#fde68a',
-                  }}
-                >
-                  <div style={{ fontWeight: 800, marginBottom: '4px' }}>
-                    {bridge.reachable ? '⏳ Generating Real WhatsApp QR Code...' : '⚠️ Local WhatsApp Bridge Offline'}
-                  </div>
-                  <div>
-                    {bridge.reachable
-                      ? 'Please wait 2 seconds for your scannable QR code.'
-                      : 'Start Backend/whatsapp-bridge (node bridge.js) to scan & run directly inside real WhatsApp Web.'}
-                  </div>
-                </div>
-              )}
+              <div style={{ background: '#fff', padding: '10px', borderRadius: '12px', boxShadow: '0 6px 20px rgba(0,0,0,0.4)' }}>
+                <QRCodeCanvas value={qrUrl} size={172} />
+              </div>
+              <div style={{ fontSize: '12px', color: '#4ade80', fontWeight: 900 }}>
+                📱 Scan QR to Chat with +91 88858 56060
+              </div>
             </div>
 
-            {/* Right: How WhatsApp Web Connects & Redirects Straight to This Website */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12.5px', color: '#cbd5e1', lineHeight: 1.5 }}>
-              <div style={{ fontWeight: 900, fontSize: '14px', color: '#4ade80' }}>
-                🔄 Connect & Redirect Through WhatsApp Web Only
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12.5px', color: '#cbd5e1', lineHeight: 1.55 }}>
+              <div style={{ fontWeight: 900, fontSize: '14.5px', color: '#4ade80' }}>
+                💬 WhatsApp Live Agent (+91 88858 56060) → Auto-GPS Report Issue
               </div>
               <div>
-                <strong>1.</strong> Scan the QR code using <strong>WhatsApp → Linked Devices</strong> (works simultaneously with <strong>WhatsApp Web</strong>!).
+                <strong>Step 1:</strong> Scan the QR code (or click <strong>Open WA Web</strong>) to chat with <strong>+91 88858 56060</strong> and send <strong><code>HI</code></strong>.
               </div>
               <div>
-                <strong>2.</strong> Open <strong>WhatsApp Web</strong> (<code>web.whatsapp.com</code>) → open your chat & type <strong><code>CIVIC</code></strong>, <strong><code>MENU</code></strong>, or <strong><code>OPEN APP</code></strong>.
+                <strong>Step 2:</strong> Select your preferred <strong>Language</strong> (English / తెలుగు / हिन्दी / தமிழ் / ಕನ್ನಡ / मराठी).
               </div>
               <div>
-                <strong>3.</strong> Reply <strong>1</strong> & send a real photo inside WhatsApp Web, or click the <strong>CivicSense Redirect Link</strong> WhatsApp replies with to jump straight back into your web app!
+                <strong>Step 3:</strong> Submit via <strong><code>chinnicivic.netlify.app/report-issue</code></strong> — upload your civic issue photo and it captures <strong>GPS Location</strong> & submits straight to the database!
               </div>
-
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
                 <a
-                  href="https://web.whatsapp.com"
+                  href={apiLinks.waWebLink}
                   target="_blank"
                   rel="noreferrer"
                   style={{
@@ -413,11 +350,27 @@ function WhatsAppConnectCard({ compact = false, onToast, onReportsSynced }) {
                     textDecoration: 'none',
                   }}
                 >
-                  🌐 Open WhatsApp Web
+                  🌐 Open WA Web (8885856060)
+                </a>
+                <a
+                  href={apiLinks.waMeLink}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{
+                    padding: '8px 12px',
+                    borderRadius: '8px',
+                    background: '#10b981',
+                    color: '#022c22',
+                    fontWeight: 900,
+                    fontSize: '12px',
+                    textDecoration: 'none',
+                  }}
+                >
+                  📱 Chat on WhatsApp App
                 </a>
                 <button
                   type="button"
-                  onClick={() => copyLink('WhatsApp → CivicSense Redirect URL', apiLinks.appRedirectDashboard)}
+                  onClick={() => setActiveView('agent')}
                   style={{
                     padding: '8px 12px',
                     borderRadius: '8px',
@@ -429,11 +382,57 @@ function WhatsAppConnectCard({ compact = false, onToast, onReportsSynced }) {
                     cursor: 'pointer',
                   }}
                 >
-                  📋 Copy App Redirect Link
+                  🤖 Open Live Agent Chat
                 </button>
               </div>
             </div>
           </div>
+
+          {bridge.reachable && (
+            <div
+              style={{
+                padding: '12px 14px',
+                borderRadius: '12px',
+                background: 'rgba(15,23,42,0.75)',
+                border: '1px solid rgba(56,189,248,0.35)',
+                display: 'flex',
+                gap: '14px',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+              }}
+            >
+              {bridge.status === 'connected' ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1 }}>
+                  <span style={{ fontSize: '20px' }}>🟢</span>
+                  <div>
+                    <div style={{ fontWeight: 800, color: '#4ade80' }}>
+                      Linked-Device Auto-Bot Active: +{bridge.connectedPhone} ({bridge.connectedName})
+                    </div>
+                    <div style={{ fontSize: '11.5px', color: '#94a3b8' }}>
+                      Auto-replying to messages with Language Selection + Report Issue Auto-GPS links
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleDisconnectBridge}
+                    style={{ marginLeft: 'auto', padding: '5px 10px', borderRadius: '6px', border: '1px solid #ef4444', background: 'transparent', color: '#fca5a5', fontSize: '11.5px', cursor: 'pointer' }}
+                  >
+                    Unlink
+                  </button>
+                </div>
+              ) : bridge.qr ? (
+                <>
+                  <div style={{ background: '#fff', padding: '6px', borderRadius: '8px' }}>
+                    <QRCodeCanvas value={bridge.qr} size={110} />
+                  </div>
+                  <div style={{ flex: 1, fontSize: '12px', color: '#cbd5e1' }}>
+                    <strong style={{ color: '#7dd3fc' }}>🤖 Optional: Link 8885856060 Phone Auto-Responder</strong>
+                    <div>Scan inside WhatsApp → Linked Devices on the 8885856060 device so incoming citizen chats auto-reply with Language Selection + chinnicivic.netlify.app/report-issue.</div>
+                  </div>
+                </>
+              ) : null}
+            </div>
+          )}
 
           {/* Direct Redirect Links Box (For Pasting / Triggering from WhatsApp Web) */}
           <div
@@ -451,8 +450,8 @@ function WhatsAppConnectCard({ compact = false, onToast, onReportsSynced }) {
               🚀 WhatsApp Web → CivicSense App Deep Redirect Links
             </div>
             {[
+              { label: 'Netlify Report Issue Form', url: apiLinks.netlifyReportUrl },
               { label: 'Dashboard Redirect', url: apiLinks.appRedirectDashboard },
-              { label: 'Report Issue Redirect', url: apiLinks.appRedirectReport },
               { label: 'Send in WA Web', url: apiLinks.waWebWithReturnLink },
             ].map((row) => (
               <div key={row.label} style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>

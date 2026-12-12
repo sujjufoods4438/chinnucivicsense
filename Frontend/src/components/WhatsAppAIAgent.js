@@ -26,7 +26,7 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
 
   const initialPhone = (() => {
     const cfg = getWhatsAppConfig();
-    return sanitizePhone(phone || cfg.citizenPhone || '');
+    return sanitizePhone(phone || cfg.citizenPhone || cfg.helplinePhone || '918885856060');
   })();
 
   const [waLoggedInPhone, setWaLoggedInPhone] = useState(initialPhone);
@@ -449,7 +449,7 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
               </span>
             </div>
             <div style={{ color: '#8696a0', fontSize: '11px' }}>
-              Logged in: +{waLoggedInPhone} • Step: {agentState.step.replace('_', ' ')}
+              Live Agent: +91 88858 56060 • Step: {agentState.step.replace('_', ' ')}
             </div>
           </div>
         </div>

@@ -590,8 +590,11 @@ function ReportIssue() {
             reason: contentResult.reason,
             scores: detection.scores,
           });
+          setFormData((prev) => ({ ...prev, issueType: '', title: '', description: '' }));
+          setCivicMatched(false);
+          setCivicConfidence(0);
           setAiDetecting(false);
-          setAiStatusMessage('⚠️ Person/portrait detected. Please upload a civic issue photo or provide an override reason.');
+          setAiStatusMessage(`🚫 ${contentResult.reason}`);
           return false;
         }
 

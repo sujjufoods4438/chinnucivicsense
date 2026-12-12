@@ -22,7 +22,7 @@ const {
 
 const PORT = process.env.WA_BRIDGE_PORT || 5055;
 const AUTH_DIR = path.join(__dirname, 'auth_info');
-const LOCAL_APP_URL = process.env.CIVIC_LOCAL_URL || 'http://localhost:3000';
+const LOCAL_APP_URL = process.env.CIVIC_LOCAL_URL || 'https://chinnicivic.netlify.app';
 const LIVE_APP_URL = process.env.CIVIC_LIVE_URL || 'https://chinnicivic.netlify.app';
 
 function buildAppRedirectUrl(pathRoute = '/citizen-dashboard', params = {}) {
@@ -157,8 +157,8 @@ function buildMainMenuText(lang = 'en', banner = '', phoneDigits = '') {
     'Reply *1–6*:',
     ...copy.opts,
     '',
-    '📸 *Quick Open Report Issue (Auto-GPS + DB Submit):*',
-    buildAppRedirectUrl('/report-issue', { autoGpsSubmit: '1', lang, wa_phone: phoneDigits }),
+    '📸 *Submit Civic Issue via Report Issue Form (Auto-GPS + DB Submit):*',
+    buildAppRedirectUrl('/report-issue', { autoGpsSubmit: '1', lang, wa_phone: phoneDigits || '918885856060' }),
     '_Reply *0* anytime for Menu, or *EXIT* to stop bot._',
   ]
     .filter((l, idx) => !(idx === 0 && !l))

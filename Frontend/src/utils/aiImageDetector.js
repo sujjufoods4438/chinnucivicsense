@@ -381,13 +381,13 @@ const AI_FILENAME_PATTERNS = [
   /grok/i, /meta[-_ ]?ai/i, /canva/i, /prompt/i,
 ];
 
-// Strictly AI diffusion-model canonical sizes only (excludes normal smartphone camera/HD sizes like 720x1280, 1280x720, 800x600, 640x480)
+// Strictly AI diffusion-model canonical sizes only (excludes smartphone camera & WhatsApp 9:16 576x1024 / 720x1280 sizes)
 const AI_CANONICAL_DIMENSIONS = [
   [1024, 1024], [512, 512], [768, 768], [2048, 2048],
   [1024, 1792], [1792, 1024], [1536, 1024], [1024, 1536],
   [1408, 768], [768, 1408], [1344, 768], [768, 1344],
   [1376, 768], [768, 1376], [1152, 896], [896, 1152],
-  [1200, 896], [896, 1200], [1024, 576], [576, 1024],
+  [1200, 896], [896, 1200],
 ];
 
 export function detectGoogleImage(file, imgElement) {
@@ -463,17 +463,17 @@ export function detectScreenshot(imgElement, file = null, exifInfo = null) {
     signals.push('Screenshot filename detected');
   }
 
-  // 2. Display / Phone Screen Dimensions & Tall Screen Aspect Ratio (e.g. 20:9, 19.5:9)
+  // 2. Display / Phone Screen Dimensions & Tall Screen Aspect Ratio (advisory only unless flat UI pixels also exist)
   const w = imgElement?.naturalWidth || imgElement?.width || 0;
   const h = imgElement?.naturalHeight || imgElement?.height || 0;
   if (w > 0 && h > 0) {
     const ratio = Math.max(w, h) / Math.min(w, h);
     if (ratio >= 1.92) {
-      score += 55;
-      signals.push(`Mobile phone screen aspect ratio (${w}×${h})`);
+      score += 22;
+      signals.push(`Tall mobile screen aspect ratio (${w}×${h})`);
     }
     if (MONITOR_SCREEN_RESOLUTIONS.some(([sw, sh]) => (w === sw && h === sh) || (w === sh && h === sw))) {
-      score += 45;
+      score += 48;
       signals.push(`Exact monitor/screen resolution (${w}×${h})`);
     }
   }
@@ -621,59 +621,53 @@ function analyzeVisualCivicProfile(data, width = 128) {
 const CATEGORY_KEYWORDS = {
   garbage: [
     'garbage', 'trash', 'ashcan', 'dustbin', 'trash can', 'waste', 'rubbish', 'litter',
-    'dump', 'dumpster', 'landfill', 'plastic bag', 'plastic', 'bag', 'shopping bag',
-    'grocery', 'carton', 'cardboard', 'crate', 'box', 'bottle', 'water bottle', 'pop bottle',
-    'beer bottle', 'wine bottle', 'pill bottle', 'bucket', 'pail', 'barrel', 'drum', 'tub',
-    'can', 'tin', 'wrapper', 'foil', 'styrofoam', 'packet', 'sack', 'scrap', 'junk',
-    'debris', 'rubble', 'compost', 'refuse', 'recycling', 'garbage truck', 'paper towel',
-    'tissue', 'diaper', 'jug', 'jar', 'cup', 'plate', 'tray', 'clutter', 'pile', 'heap',
-    'rag', 'sanitation', 'bin', 'container', 'wastebasket', 'wreck', 'milk can', 'oil filter',
+    'dump', 'dumpster', 'landfill', 'plastic bag', 'shopping bag',
+    'grocery', 'carton', 'cardboard', 'crate', 'water bottle', 'pop bottle',
+    'beer bottle', 'wine bottle', 'garbage truck', 'paper towel',
+    'diaper', 'compost', 'refuse', 'recycling', 'wastebasket', 'sanitation', 'scrap', 'debris', 'rubble',
   ],
   pothole: [
-    'pothole', 'crater', 'pit', 'hole', 'sinkhole', 'manhole', 'manhole cover', 'asphalt',
-    'tarmac', 'gravel', 'cobblestone', 'stone wall', 'rock', 'cliff', 'mud', 'dirt', 'soil',
-    'excavation', 'cavity', 'hollow', 'quarry', 'volcano', 'geyser', 'sandbar', 'boulder',
+    'pothole', 'crater', 'sinkhole', 'manhole', 'manhole cover', 'asphalt',
+    'tarmac', 'gravel', 'cobblestone', 'excavation', 'cavity', 'quarry',
   ],
   water_leak: [
-    'water', 'leak', 'leakage', 'flood', 'puddle', 'stagnant', 'pipe', 'pipeline', 'hose',
-    'fire hydrant', 'hydrant', 'fountain', 'splash', 'stream', 'river', 'pond', 'lake',
-    'pool', 'rain', 'spill', 'overflow', 'burst', 'valve', 'faucet', 'tap', 'plumbing',
-    'seashore', 'lakeside', 'waterlogged', 'breakwater', 'dam', 'pier',
+    'water leak', 'leakage', 'flood', 'puddle', 'stagnant', 'pipeline',
+    'fire hydrant', 'hydrant', 'fountain', 'stream', 'pond',
+    'overflow', 'burst', 'waterlogged',
   ],
   open_drain: [
     'drain', 'drainage', 'sewer', 'sewage', 'gutter', 'culvert', 'canal', 'ditch', 'trench',
-    'grate', 'grille', 'sludge', 'muck', 'swamp', 'marsh', 'basin', 'sink', 'trough',
-    'viaduct', 'channel', 'stormwater', 'manhole',
+    'sludge', 'muck', 'stormwater',
   ],
   streetlight: [
-    'streetlight', 'street light', 'lamp', 'lamppost', 'lampshade', 'lantern', 'spotlight',
-    'traffic light', 'pole', 'street sign', 'signpost', 'beacon', 'bulb', 'torch', 'mast',
-    'pylon', 'tower', 'utility', 'power', 'wire', 'cable', 'signal', 'light', 'flagpole',
+    'streetlight', 'street light', 'lamppost', 'lampshade', 'lantern', 'spotlight',
+    'traffic light', 'street sign', 'signpost', 'beacon', 'utility pole', 'telephone pole', 'power pole',
   ],
   road_crack: [
-    'crack', 'fissure', 'split', 'fracture', 'crevice', 'seam', 'cleft', 'rift', 'asphalt',
-    'pavement', 'concrete', 'sidewalk', 'highway', 'roadway', 'lane', 'street',
+    'crack', 'fissure', 'fracture', 'crevice', 'asphalt',
+    'pavement', 'roadway',
   ],
   damaged_road: [
     'damaged road', 'broken road', 'road damage', 'road', 'street', 'highway', 'sidewalk',
-    'pavement', 'curb', 'barrier', 'barricade', 'fence', 'construction', 'concrete', 'brick',
-    'bridge', 'overpass', 'wall', 'ruin', 'collapsed', 'cone', 'divider', 'alley', 'crosswalk',
-    'parking', 'driveway', 'footpath', 'bulldozer', 'excavator', 'tractor',
+    'pavement', 'curb', 'barricade', 'construction', 'concrete',
+    'crosswalk', 'driveway', 'footpath',
   ],
 };
 
 const HUMAN_STRICT_HINTS = [
-  'selfie', 'portrait', 'bride', 'groom', 'bikini', 'maillot', 'swimming trunks',
-  'miniskirt', 'gown', 'tuxedo', 'bowtie', 'sunglasses', 'lipstick', 'wig',
+  'selfie', 'portrait', 'person', 'face', 'bride', 'groom', 'bikini', 'maillot', 'swimming trunks',
+  'miniskirt', 'gown', 'tuxedo', 'bowtie', 'sunglasses', 'eyeglasses', 'lipstick', 'wig',
   'barbershop', 'face powder', 'academic gown', 'lab coat', 'pajama', 'kimono',
-  'jersey', 't-shirt', 'sweatshirt', 'suit', 'necktie', 'beard', 'military uniform',
+  'jersey', 't-shirt', 'sweatshirt', 'polo', 'hoodie', 'suit', 'necktie', 'beard',
+  'military uniform', 'cardigan', 'trench coat', 'seat belt', 'oxygen mask', 'stethoscope',
+  'classroom', 'lecture', 'auditorium', 'library',
 ];
 
 const DOCUMENT_STRICT_HINTS = [
   'certificate', 'diploma', 'passport', 'license', 'id card', 'credit card',
   'web site', 'website', 'menu', 'book jacket', 'comic book', 'crossword puzzle',
   'scoreboard', 'envelope', 'binder', 'notebook', 'monitor', 'screen', 'laptop',
-  'desktop computer', 'keyboard', 'cellular telephone', 'television',
+  'desktop computer', 'keyboard', 'cellular telephone', 'television', 'ipod',
 ];
 
 const NON_CIVIC_OBJECT_HINTS = [
@@ -684,13 +678,47 @@ const NON_CIVIC_OBJECT_HINTS = [
   'microwave', 'bathtub', 'guitar', 'piano', 'violin', 'teddy', 'toy', 'flower',
 ];
 
+function keywordMatchesWholeWord(text, keyword) {
+  if (!text || !keyword) return false;
+  const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, 'i').test(text);
+}
+
+// Detects human skin-tone concentration in center portrait region (prevents webcam/selfie false positives)
+function measureCenterPortraitSkinRatio(imgElement) {
+  if (!imgElement) return 0;
+  try {
+    const size = 96;
+    const data = getPixelData(imgElement, size);
+    let skinPixels = 0;
+    let total = 0;
+    for (let y = Math.floor(size * 0.12); y < Math.floor(size * 0.78); y++) {
+      for (let x = Math.floor(size * 0.25); x < Math.floor(size * 0.75); x++) {
+        const idx = (y * size + x) * 4;
+        const r = data[idx];
+        const g = data[idx + 1];
+        const b = data[idx + 2];
+        total++;
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        if (r > 85 && g > 40 && b > 20 && r > g && r > b && (r - g) > 12 && (max - min) > 15) {
+          skinPixels++;
+        }
+      }
+    }
+    return total > 0 ? skinPixels / total : 0;
+  } catch {
+    return 0;
+  }
+}
+
 export async function classifyCivicContent(predictions = [], file = null, imgElement = null) {
   const safePreds = Array.isArray(predictions) ? predictions : [];
   const fileName = (file?.name || '').toLowerCase().replace(/[-_.]/g, ' ');
   const topLabel = safePreds[0]?.className || '';
   const topConf = safePreds[0]?.probability || 0;
 
-  // Score each category from MobileNet predictions + filename (semantic civic score)
+  // Score each category from MobileNet predictions + filename (whole-word matching so 'tin' never matches 'sitting'!)
   const semanticScores = {
     garbage: 0,
     pothole: 0,
@@ -707,7 +735,7 @@ export async function classifyCivicContent(predictions = [], file = null, imgEle
 
     // 1. Filename signal
     CATEGORY_KEYWORDS[catKey].forEach((kw) => {
-      if (kw.length >= 4 && fileName.includes(kw)) {
+      if (kw.length >= 4 && keywordMatchesWholeWord(fileName, kw)) {
         semanticScores[catKey] += 55;
         matchedKeywordsByCat[catKey].push(`file:${kw}`);
       }
@@ -720,7 +748,7 @@ export async function classifyCivicContent(predictions = [], file = null, imgEle
       const rankBonus = idx === 0 ? 1.5 : idx === 1 ? 1.15 : 0.85;
 
       CATEGORY_KEYWORDS[catKey].forEach((kw) => {
-        if (labelLower.includes(kw)) {
+        if (keywordMatchesWholeWord(labelLower, kw)) {
           semanticScores[catKey] += Math.round(45 * probWeight * rankBonus);
           if (!matchedKeywordsByCat[catKey].includes(kw)) {
             matchedKeywordsByCat[catKey].push(kw);
@@ -750,23 +778,29 @@ export async function classifyCivicContent(predictions = [], file = null, imgEle
   const ranked = Object.entries(categoryScores).sort(([, a], [, b]) => b - a);
   const [bestType, bestScore] = ranked[0] || ['garbage', 0];
 
-  // Check human / document / non-civic object using MobileNet predictions
-  const top2Labels = safePreds.slice(0, 2).map((p) => (p.className || '').toLowerCase()).join(' ');
-  const topLower = topLabel.toLowerCase();
+  // Check human / document / non-civic object across ALL 5 MobileNet predictions + center portrait skin ratio
+  const allLabels = safePreds.map((p) => (p.className || '').toLowerCase()).join(' , ');
+  const top2Labels = safePreds.slice(0, 2).map((p) => (p.className || '').toLowerCase()).join(' , ');
 
-  const humanMatches = HUMAN_STRICT_HINTS.filter((h) => top2Labels.includes(h));
-  const docMatches = DOCUMENT_STRICT_HINTS.filter((h) => top2Labels.includes(h));
-  const nonCivicMatches = NON_CIVIC_OBJECT_HINTS.filter((h) => topLower.includes(h));
+  const humanMatches = HUMAN_STRICT_HINTS.filter((h) => keywordMatchesWholeWord(allLabels, h));
+  const docMatches = DOCUMENT_STRICT_HINTS.filter((h) => keywordMatchesWholeWord(allLabels, h));
+  const nonCivicMatches = NON_CIVIC_OBJECT_HINTS.filter((h) => keywordMatchesWholeWord(top2Labels, h));
+  const centerSkinRatio = measureCenterPortraitSkinRatio(imgElement);
 
-  const humanScore = humanMatches.length > 0 && topConf >= 0.22 ? Math.round(Math.max(55, topConf * 100)) : 0;
-  const documentScore = docMatches.length > 0 && topConf >= 0.25 ? Math.round(Math.max(55, topConf * 100)) : 0;
-  const nonCivicObjScore = nonCivicMatches.length > 0 && topConf >= 0.28 ? Math.round(Math.max(55, topConf * 100)) : 0;
+  const humanScore =
+    humanMatches.length > 0
+      ? Math.round(Math.max(62, topConf * 100))
+      : centerSkinRatio >= 0.28
+        ? Math.round(Math.min(95, 55 + centerSkinRatio * 100))
+        : 0;
+  const documentScore = docMatches.length > 0 && topConf >= 0.15 ? Math.round(Math.max(58, topConf * 100)) : 0;
+  const nonCivicObjScore = nonCivicMatches.length > 0 && topConf >= 0.2 ? Math.round(Math.max(58, topConf * 100)) : 0;
 
-  const isHuman = humanScore >= 45 && bestSemanticScore < 30;
-  const isDocument = documentScore >= 45 && bestSemanticScore < 30;
+  const isHuman = (humanMatches.length > 0 && bestSemanticScore < 40) || (centerSkinRatio >= 0.24 && humanMatches.length > 0) || (centerSkinRatio >= 0.34 && bestSemanticScore < 25);
+  const isDocument = documentScore >= 50 && bestSemanticScore < 35;
   const isNonCivicObject =
-    (nonCivicObjScore >= 45 && bestSemanticScore < 20) ||
-    (safePreds.length > 0 && bestSemanticScore === 0 && topConf >= 0.45);
+    (nonCivicObjScore >= 50 && bestSemanticScore < 25) ||
+    (safePreds.length > 0 && bestSemanticScore === 0 && !isHuman && !isDocument && topConf >= 0.5 && bestScore < 18);
 
   const isCivic = !isHuman && !isDocument && !isNonCivicObject;
 
@@ -785,7 +819,9 @@ export async function classifyCivicContent(predictions = [], file = null, imgEle
   const matchedTerms = (matchedKeywordsByCat[civicType] || []).slice(0, 4);
   let reason = '';
   if (isHuman) {
-    reason = `Human/portrait detected (${humanMatches.slice(0, 2).join(', ')}). Please share a real civic issue photo only.`;
+    reason = humanMatches.length > 0
+      ? `Human/portrait detected (${humanMatches.slice(0, 2).join(', ')}). Please share a real civic issue photo only.`
+      : 'Human portrait / selfie detected in frame. Please capture an outdoor civic issue photo only.';
   } else if (isDocument) {
     reason = `Screen/document/device detected (${docMatches.slice(0, 2).join(', ')}). Please share a real civic infrastructure photo only.`;
   } else if (isNonCivicObject) {

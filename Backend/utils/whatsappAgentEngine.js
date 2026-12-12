@@ -133,9 +133,10 @@ function processWhatsAppAgentMessage({ phone = 'guest', text = '', optionId = ''
     if (found) {
       session.lang = found.code;
       session.step = 'MAIN_MENU';
+      const reportUrl = `https://chinnicivic.netlify.app/report-issue?from=whatsapp&autoGpsSubmit=1&lang=${found.code}&wa_phone=918885856060`;
       return buildMainMenuResponse(
         found.code,
-        `✅ Language set to *${found.label}*!\nℹ️ *About CivicSense AI:* Upload verified real civic photos, auto-capture live GPS location, submit straight to the Municipal Database, and track live SLA tokens.`
+        `✅ Language set to *${found.label}*!\n\n📸 *Submit Your Civic Issue Using Report Issue Form (Auto-GPS + DB Submit):*\n${reportUrl}`
       );
     }
   }

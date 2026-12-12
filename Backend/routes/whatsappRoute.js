@@ -14,7 +14,7 @@ const {
 
 // 0. Generate WhatsApp API Connect Link (GET /api/whatsapp/link?phone=...&text=...)
 router.get('/link', (req, res) => {
-  const rawPhone = String(req.query.phone || process.env.WHATSAPP_HELPLINE_PHONE || '919999999999');
+  const rawPhone = String(req.query.phone || process.env.WHATSAPP_HELPLINE_PHONE || '918885856060');
   let digits = rawPhone.replace(/[^\d]/g, '');
   if (digits.length === 10) digits = `91${digits}`;
   const text = String(

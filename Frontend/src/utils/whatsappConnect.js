@@ -11,10 +11,11 @@ import { API_URL } from '../config';
 import { getCategoryMeta } from './civicStore';
 
 const WA_STORAGE_KEY = 'cs20_whatsapp_config_v1';
+export const OFFICIAL_WA_AGENT_NUMBER = '918885856060';
 
 const DEFAULT_WA_CONFIG = {
   citizenPhone: '',
-  helplinePhone: '919999999999',
+  helplinePhone: OFFICIAL_WA_AGENT_NUMBER,
   connected: false,
   notifyOnRaise: true,
   notifyOnStatus: true,
@@ -32,7 +33,13 @@ export function sanitizePhone(raw = '') {
 export function getWhatsAppConfig() {
   try {
     const raw = localStorage.getItem(WA_STORAGE_KEY);
-    return raw ? { ...DEFAULT_WA_CONFIG, ...JSON.parse(raw) } : DEFAULT_WA_CONFIG;
+    if (!raw) return DEFAULT_WA_CONFIG;
+    const parsed = { ...DEFAULT_WA_CONFIG, ...JSON.parse(raw) };
+    // Auto-upgrade old placeholder helpline to official 918885856060
+    if (!parsed.helplinePhone || parsed.helplinePhone === '919999999999') {
+      parsed.helplinePhone = OFFICIAL_WA_AGENT_NUMBER;
+    }
+    return parsed;
   } catch {
     return DEFAULT_WA_CONFIG;
   }
@@ -94,25 +101,25 @@ export function getAppRedirectFromWhatsAppUrl(route = '/citizen-dashboard', para
 
 export function getWhatsAppIntegrationLinks(customPhone = '', customMessage = '') {
   const cfg = getWhatsAppConfig();
-  const phone = sanitizePhone(customPhone || cfg.citizenPhone || cfg.helplinePhone);
-  const message =
-    customMessage ||
-    'Hi CivicSense AI! I want to connect my WhatsApp to report & track civic issues.';
+  const phone = sanitizePhone(customPhone || cfg.helplinePhone || cfg.citizenPhone || OFFICIAL_WA_AGENT_NUMBER);
+  const message = customMessage || 'HI';
   const baseApi = String(API_URL || 'https://civicsense-backend-1.onrender.com/api').replace(/\/$/, '');
   const appRedirectDashboard = getAppRedirectFromWhatsAppUrl('/citizen-dashboard', { tab: 'whatsapp' });
-  const appRedirectReport = getAppRedirectFromWhatsAppUrl('/report-issue');
+  const appRedirectReport = getAppRedirectFromWhatsAppUrl('/report-issue', { autoGpsSubmit: '1' });
   const appRedirectTrack = getAppRedirectFromWhatsAppUrl('/track');
+  const netlifyReportUrl = `https://chinnicivic.netlify.app/report-issue?from=whatsapp&autoGpsSubmit=1&wa_phone=${phone}`;
   return {
     phone,
     waMeLink: buildWhatsAppUrl(phone, message),
     waApiLink: buildWhatsAppApiLink(phone, message),
     waWebLink: buildWhatsAppWebUrl(phone, message),
+    netlifyReportUrl,
     appRedirectDashboard,
     appRedirectReport,
     appRedirectTrack,
     waWebWithReturnLink: buildWhatsAppWebUrl(
       phone,
-      `CIVIC — Redirect to CivicSense App: ${appRedirectDashboard}`
+      `HI — Report Civic Issue: ${netlifyReportUrl}`
     ),
     webhookUrl: `${baseApi}/whatsapp/webhook`,
     sendApiUrl: `${baseApi}/whatsapp/send`,
@@ -123,8 +130,8 @@ export function getWhatsAppIntegrationLinks(customPhone = '', customMessage = ''
 
 export function getWhatsAppQRUrl(helplinePhone = '') {
   const cfg = getWhatsAppConfig();
-  const target = sanitizePhone(helplinePhone || cfg.helplinePhone);
-  const prefill = 'Hi CivicSense AI! I want to report a civic issue in my area.';
+  const target = sanitizePhone(helplinePhone || cfg.helplinePhone || OFFICIAL_WA_AGENT_NUMBER);
+  const prefill = 'HI';
   return buildWhatsAppUrl(target, prefill);
 }
 
