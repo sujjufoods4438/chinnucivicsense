@@ -19,6 +19,7 @@ import {
   generateCivicReportContent,
 } from '../utils/aiImageDetector';
 import { GEMINI_MODELS, inspectCivicPhotoWithGemini, getConfiguredGeminiKey } from '../utils/geminiVision';
+import { getCurrentGpsCoords, reverseGeocodeCoords, watchLiveGpsPosition } from '../utils/gpsTracker';
 import { getCommunityIoT } from '../utils/civic20Store';
 import {
   sendIssueViaWhatsApp,
@@ -45,11 +46,11 @@ function cleanTextForSpeech(text) {
 }
 
 const QUICK_PROMPTS = [
+  '📍 Track My GPS',
   'Hi, how are you today?',
-  'Tell me a joke 😄',
   'Check my tokens & status',
   'Show IoT bin & drain alerts',
-  'Motivate me today!',
+  'Tell me a joke 😄',
 ];
 
 const JOKES = [
@@ -281,6 +282,122 @@ const AIChatbot = () => {
   const chatStreamRef = useRef(null);
   const chatModelRef = useRef(null);
 
+  // Live GPS Tracker state & refs (matches /report-issue GPS & Nominatim address lock)
+  const [gpsStatus, setGpsStatus] = useState('idle'); // 'idle' | 'acquiring' | 'locked' | 'error'
+  const [gpsData, setGpsData] = useState({
+    latitude: null,
+    longitude: null,
+    accuracy: null,
+    location: null,
+    updatedAt: null,
+  });
+  const [gpsError, setGpsError] = useState('');
+  const [liveGpsActive, setLiveGpsActive] = useState(false);
+  const gpsDataRef = useRef(gpsData);
+  const gpsWatchStopRef = useRef(null);
+
+  useEffect(() => {
+    gpsDataRef.current = gpsData;
+  }, [gpsData]);
+
+  const refreshChatGps = async ({ silent = false } = {}) => {
+    setGpsStatus('acquiring');
+    if (!silent) setGpsError('');
+    try {
+      const coords = await getCurrentGpsCoords();
+      const quickLoc = {
+        streetName: `GPS (${Number(coords.latitude).toFixed(4)}, ${Number(coords.longitude).toFixed(4)})`,
+        area: 'Acquiring address...',
+        city: 'City Center',
+        district: 'Local District',
+        state: 'Andhra Pradesh',
+        municipality: 'Municipal Corporation',
+      };
+      const immediateFix = {
+        latitude: coords.latitude,
+        longitude: coords.longitude,
+        accuracy: coords.accuracy,
+        location: gpsDataRef.current?.location || quickLoc,
+        updatedAt: new Date().toISOString(),
+      };
+      gpsDataRef.current = immediateFix;
+      setGpsData(immediateFix);
+      setGpsStatus('locked');
+      setGpsError('');
+
+      const resolvedLoc = await reverseGeocodeCoords(coords.latitude, coords.longitude);
+      const fullFix = { ...immediateFix, location: resolvedLoc, updatedAt: new Date().toISOString() };
+      gpsDataRef.current = fullFix;
+      setGpsData(fullFix);
+      return fullFix;
+    } catch (err) {
+      setGpsStatus('error');
+      const msg = err?.message || 'Location permission denied or unavailable';
+      setGpsError(msg);
+      return null;
+    }
+  };
+
+  const toggleLiveGpsTracking = () => {
+    if (liveGpsActive) {
+      if (gpsWatchStopRef.current) {
+        gpsWatchStopRef.current();
+        gpsWatchStopRef.current = null;
+      }
+      setLiveGpsActive(false);
+      return;
+    }
+
+    setLiveGpsActive(true);
+    setGpsStatus('acquiring');
+    setGpsError('');
+    const stop = watchLiveGpsPosition(
+      (fix) => {
+        setGpsData((prev) => {
+          const next = {
+            latitude: fix.latitude,
+            longitude: fix.longitude,
+            accuracy: fix.accuracy,
+            location: fix.location || prev.location || {
+              streetName: 'GPS Location',
+              area: 'Detected Zone',
+              city: `Lat ${Number(fix.latitude).toFixed(4)}`,
+              district: 'Local District',
+              state: 'Andhra Pradesh',
+              municipality: 'Municipal Corporation',
+            },
+            updatedAt: fix.updatedAt,
+          };
+          gpsDataRef.current = next;
+          return next;
+        });
+        setGpsStatus('locked');
+        setGpsError('');
+      },
+      (err) => {
+        setGpsStatus('error');
+        setGpsError(err?.message || 'Unable to track live GPS');
+        setLiveGpsActive(false);
+      }
+    );
+    gpsWatchStopRef.current = stop;
+  };
+
+  useEffect(() => {
+    if (isOpen && gpsStatus === 'idle') {
+      refreshChatGps({ silent: true });
+    }
+  }, [isOpen, gpsStatus]);
+
+  useEffect(() => {
+    return () => {
+      if (gpsWatchStopRef.current) {
+        gpsWatchStopRef.current();
+        gpsWatchStopRef.current = null;
+      }
+    };
+  }, []);
+
   // Lazy-load MobileNet V2 when chatbot opens so civic vs non-civic verification runs accurately
   useEffect(() => {
     if (!isOpen || chatModelRef.current) return;
@@ -459,26 +576,7 @@ const AIChatbot = () => {
         img.src = dataUrl;
       });
 
-      // Ensure MobileNet V2 is loaded for accurate civic vs non-civic verification
-      if (!chatModelRef.current) {
-        try {
-          await tf.ready();
-          chatModelRef.current = await mobilenet.load({ version: 2, alpha: 1.0 });
-        } catch {
-          // continue with visual fallback
-        }
-      }
-
-      let predictions = [];
-      if (chatModelRef.current) {
-        try {
-          predictions = await chatModelRef.current.classify(img, 5);
-        } catch {
-          predictions = [];
-        }
-      }
-
-      // 0. Run Gemini Vision verification first if API key is configured
+      // 0. Run Gemini Vision verification first if API key is configured (instant without waiting for TFJS MobileNet)
       const chatApiKey = getConfiguredGeminiKey(savedKeyRef.current);
       if (chatApiKey) {
         const geminiRes = await inspectCivicPhotoWithGemini({ file, dataUrl, explicitKey: chatApiKey, isLiveCamera });
@@ -505,8 +603,24 @@ const AIChatbot = () => {
             const cat = getCategoryMeta(cleanType);
             const metric = estimateCivicMetrics(cat.key, img);
             const sha256 = await computeEvidenceSHA256(file);
-            const generated = generateCivicReportContent(cat.key, { confidence: 98 });
-            const replyText = `✅ Gemini Vision Verified Real Civic Photo (${isLiveCamera ? 'Camera' : 'Gallery'})! Detected ${cat.icon} ${cat.label} (98% match)${metric ? ` • ${metric.label}: ${metric.value}` : ''}. SHA-256: ${sha256.slice(0, 12)}… Tap below to raise your Token ID!`;
+            const gpsFix =
+              gpsDataRef.current?.latitude != null
+                ? gpsDataRef.current
+                : await refreshChatGps({ silent: true });
+            const resolvedLoc = gpsFix?.location || {
+              streetName: 'GPS Location',
+              area: 'City Center',
+              city: 'Vijayawada',
+            };
+            const generated = generateCivicReportContent(cat.key, {
+              location: resolvedLoc,
+              confidence: 98,
+            });
+            const gpsSummary =
+              gpsFix?.latitude != null
+                ? ` • 📍 ${resolvedLoc.streetName}, ${resolvedLoc.area} (${Number(gpsFix.latitude).toFixed(4)}, ${Number(gpsFix.longitude).toFixed(4)})`
+                : ' • 📍 Tap "Update GPS" below to lock coordinates';
+            const replyText = `✅ Gemini Vision Verified Real Civic Photo (${isLiveCamera ? 'Camera' : 'Gallery'})! Detected ${cat.icon} ${cat.label} (98% match)${metric ? ` • ${metric.label}: ${metric.value}` : ''}${gpsSummary}. SHA-256: ${sha256.slice(0, 12)}… Tap below to raise your Token ID!`;
 
             setMessages((prev) => [
               ...prev,
@@ -518,6 +632,9 @@ const AIChatbot = () => {
                   title: g.title && !/^untitled$/i.test(g.title.trim()) ? g.title.trim() : generated.title,
                   description: g.description && g.description.trim().length >= 20 ? g.description.trim() : generated.description,
                   imagePreview: dataUrl.length < 1_400_000 ? dataUrl : null,
+                  latitude: gpsFix?.latitude ?? null,
+                  longitude: gpsFix?.longitude ?? null,
+                  location: resolvedLoc,
                 },
               },
             ]);
@@ -528,7 +645,24 @@ const AIChatbot = () => {
         }
       }
 
-      // 1. Heuristic fallback check (blocks screenshots, AI-generated, & stock downloads)
+      // 1. Heuristic fallback check (only loads MobileNet if Gemini wasn't available)
+      if (!chatModelRef.current) {
+        try {
+          await tf.ready();
+          chatModelRef.current = await mobilenet.load({ version: 2, alpha: 1.0 });
+        } catch {
+          // continue with visual fallback
+        }
+      }
+      let predictions = [];
+      if (chatModelRef.current) {
+        try {
+          predictions = await chatModelRef.current.classify(img, 5);
+        } catch {
+          predictions = [];
+        }
+      }
+
       const detection = await detectAIImage(img, file, predictions, { isLiveCamera });
       if (detection.isScreenshot) {
         deliverBotReply(
@@ -558,9 +692,25 @@ const AIChatbot = () => {
       const cat = getCategoryMeta(content.civicType);
       const metric = estimateCivicMetrics(cat.key, img);
       const sha256 = await computeEvidenceSHA256(file);
-      const generated = generateCivicReportContent(cat.key, { confidence: content.civicScore });
+      const gpsFix =
+        gpsDataRef.current?.latitude != null
+          ? gpsDataRef.current
+          : await refreshChatGps({ silent: true });
+      const resolvedLoc = gpsFix?.location || {
+        streetName: 'GPS Location',
+        area: 'City Center',
+        city: 'Vijayawada',
+      };
+      const generated = generateCivicReportContent(cat.key, {
+        location: resolvedLoc,
+        confidence: content.civicScore,
+      });
+      const gpsSummary =
+        gpsFix?.latitude != null
+          ? ` • 📍 ${resolvedLoc.streetName}, ${resolvedLoc.area} (${Number(gpsFix.latitude).toFixed(4)}, ${Number(gpsFix.longitude).toFixed(4)})`
+          : ' • 📍 Tap "Update GPS" below to lock coordinates';
 
-      const replyText = `✅ Verified Real Civic Photo (${isLiveCamera ? 'Camera' : 'Gallery'})! Detected ${cat.icon} ${cat.label} (${content.civicScore}% match)${metric ? ` • ${metric.label}: ${metric.value}` : ''}. SHA-256: ${sha256.slice(0, 12)}… Tap below to raise your Token ID!`;
+      const replyText = `✅ Verified Real Civic Photo (${isLiveCamera ? 'Camera' : 'Gallery'})! Detected ${cat.icon} ${cat.label} (${content.civicScore}% match)${metric ? ` • ${metric.label}: ${metric.value}` : ''}${gpsSummary}. SHA-256: ${sha256.slice(0, 12)}… Tap below to raise your Token ID!`;
 
       setMessages((prev) => [
         ...prev,
@@ -572,6 +722,9 @@ const AIChatbot = () => {
             title: generated.title,
             description: generated.description,
             imagePreview: dataUrl.length < 1_400_000 ? dataUrl : null,
+            latitude: gpsFix?.latitude ?? null,
+            longitude: gpsFix?.longitude ?? null,
+            location: resolvedLoc,
           },
         },
       ]);
@@ -621,7 +774,7 @@ const AIChatbot = () => {
     e.target.value = '';
   };
 
-  const handleRaiseTokenFromChat = (actionReport, msgIndex) => {
+  const handleRaiseTokenFromChat = async (actionReport, msgIndex) => {
     const user = (() => {
       try {
         return JSON.parse(localStorage.getItem('user') || '{}');
@@ -629,11 +782,38 @@ const AIChatbot = () => {
         return {};
       }
     })();
+
+    let lat = actionReport.latitude ?? gpsDataRef.current?.latitude ?? null;
+    let lon = actionReport.longitude ?? gpsDataRef.current?.longitude ?? null;
+    let loc = actionReport.location || gpsDataRef.current?.location || null;
+
+    if (lat === null || lon === null) {
+      const fix = await refreshChatGps({ silent: true });
+      if (fix) {
+        lat = fix.latitude;
+        lon = fix.longitude;
+        loc = fix.location;
+      }
+    }
+
+    const finalLocation = loc || {
+      streetName: 'MG Road, Auto-GPS Zone',
+      area: 'City Center',
+      city: 'Vijayawada',
+      district: 'NTR',
+      state: 'Andhra Pradesh',
+      municipality: 'Municipal Corporation',
+    };
+    const finalLat = lat ?? 16.5062;
+    const finalLon = lon ?? 80.648;
+
     const rec = saveSubmittedIssueRecord({
       issueType: actionReport.issueType,
       title: actionReport.title,
       description: actionReport.description,
-      location: { streetName: 'Chat Reported Location', area: 'City Center', city: 'Vijayawada' },
+      location: finalLocation,
+      latitude: finalLat,
+      longitude: finalLon,
       priority: 'high',
       imagePreview: actionReport.imagePreview,
       user,
@@ -643,7 +823,7 @@ const AIChatbot = () => {
         .map((m, idx) => (idx === msgIndex ? { ...m, raisedTokenId: rec.tokenId, raisedRecord: rec } : m))
         .concat({
           sender: 'bot',
-          text: `🎫 Done! Token ${rec.tokenId} raised for ${getCategoryMeta(actionReport.issueType).label} (+25 Leaderboard points) and synced to your Dashboard & Community Feed!`,
+          text: `🎫 Done! Token ${rec.tokenId} raised for ${getCategoryMeta(actionReport.issueType).label} at 📍 ${finalLocation.streetName}, ${finalLocation.area} (${Number(finalLat).toFixed(4)}, ${Number(finalLon).toFixed(4)}) (+25 Leaderboard points) and synced to your Dashboard & Community Feed!`,
         })
     );
   };
@@ -1193,6 +1373,24 @@ const AIChatbot = () => {
         return;
       }
 
+      if (/(track my gps|track gps|my gps|my location|where am i|get gps|current location)/i.test(userMsg)) {
+        const fix = await refreshChatGps();
+        if (fix) {
+          const mapUrl = `https://www.google.com/maps?q=${fix.latitude},${fix.longitude}`;
+          deliverBotReply(
+            `📍 Live GPS Locked!\nAddress: ${fix.location.streetName}, ${fix.location.area}, ${fix.location.city}\nCoordinates: ${Number(fix.latitude).toFixed(5)}, ${Number(fix.longitude).toFixed(5)}${fix.accuracy ? ` (±${Math.round(fix.accuracy)}m)` : ''}\nMap: ${mapUrl}\n\nAny civic photo you upload now via 📷 Camera or 🖼️ Gallery will auto-tag this exact GPS location!`,
+            { speakReply, fromLiveCall }
+          );
+        } else {
+          deliverBotReply(
+            '⚠️ Could not read your device GPS yet. Please allow Location permission in your browser and tap 📍 Get GPS in the tracker bar above.',
+            { speakReply, fromLiveCall }
+          );
+        }
+        setIsLoading(false);
+        return;
+      }
+
       const activeKey = savedKeyRef.current;
       const keyReady = Boolean(activeKey && activeKey.trim() && activeKey !== 'YOUR_API_KEY');
       if (keyReady) {
@@ -1653,6 +1851,95 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
             </div>
           )}
 
+          {/* Live GPS Location Tracker Bar (mirrors /report-issue GPS + Nominatim) */}
+          <div
+            style={{
+              padding: '6px 10px',
+              background: gpsStatus === 'locked' ? '#ecfdf5' : gpsStatus === 'error' ? '#fef2f2' : '#f0f9ff',
+              borderBottom: `1px solid ${gpsStatus === 'locked' ? '#a7f3d0' : gpsStatus === 'error' ? '#fecaca' : '#bae6fd'}`,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '6px',
+              fontSize: '11px',
+            }}
+          >
+            <div style={{ flex: 1, minWidth: 0, color: gpsStatus === 'locked' ? '#065f46' : gpsStatus === 'error' ? '#991b1b' : '#0369a1' }}>
+              <div style={{ fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {gpsStatus === 'acquiring'
+                  ? '🛰️ GPS: Acquiring live coordinates...'
+                  : gpsStatus === 'locked' && gpsData.latitude != null
+                    ? `📍 ${gpsData.location?.streetName || 'GPS Locked'}, ${gpsData.location?.area || ''}`
+                    : gpsStatus === 'error'
+                      ? `⚠️ GPS: ${gpsError || 'Location permission needed'}`
+                      : '📍 GPS Tracker Ready'}
+              </div>
+              {gpsData.latitude != null && (
+                <div style={{ fontSize: '10px', fontFamily: 'monospace', opacity: 0.9 }}>
+                  {Number(gpsData.latitude).toFixed(5)}, {Number(gpsData.longitude).toFixed(5)}
+                  {gpsData.accuracy ? ` • ±${Math.round(gpsData.accuracy)}m` : ''}
+                  {liveGpsActive ? ' • LIVE' : ''}
+                </div>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+              <button
+                type="button"
+                onClick={() => refreshChatGps()}
+                title="Capture current GPS & street address"
+                style={{
+                  padding: '4px 7px',
+                  borderRadius: '6px',
+                  border: '1px solid #10b981',
+                  background: '#fff',
+                  color: '#047857',
+                  fontWeight: 800,
+                  fontSize: '10.5px',
+                  cursor: 'pointer',
+                }}
+              >
+                {gpsStatus === 'acquiring' ? '⏳' : gpsStatus === 'locked' ? '🔄 GPS' : '📍 Get GPS'}
+              </button>
+              <button
+                type="button"
+                onClick={toggleLiveGpsTracking}
+                title="Toggle continuous real-time GPS tracking"
+                style={{
+                  padding: '4px 7px',
+                  borderRadius: '6px',
+                  border: `1px solid ${liveGpsActive ? '#dc2626' : '#0284c7'}`,
+                  background: liveGpsActive ? '#fee2e2' : '#e0f2fe',
+                  color: liveGpsActive ? '#991b1b' : '#0369a1',
+                  fontWeight: 800,
+                  fontSize: '10.5px',
+                  cursor: 'pointer',
+                }}
+              >
+                {liveGpsActive ? '🔴 Live' : '🛰️ Track'}
+              </button>
+              {gpsData.latitude != null && (
+                <a
+                  href={`https://www.google.com/maps?q=${gpsData.latitude},${gpsData.longitude}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  title="Open tracked coordinates in Google Maps"
+                  style={{
+                    padding: '4px 7px',
+                    borderRadius: '6px',
+                    border: '1px solid #93c5fd',
+                    background: '#eff6ff',
+                    color: '#1d4ed8',
+                    fontWeight: 800,
+                    fontSize: '10.5px',
+                    textDecoration: 'none',
+                  }}
+                >
+                  🗺️ Map
+                </a>
+              )}
+            </div>
+          </div>
+
           <div
             style={{
               flex: 1,
@@ -1739,24 +2026,80 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
                   </div>
                 )}
                 {msg.actionReport && !msg.raisedTokenId && (
-                  <button
-                    type="button"
-                    onClick={() => handleRaiseTokenFromChat(msg.actionReport, i)}
-                    style={{
-                      marginTop: '8px',
-                      width: '100%',
-                      padding: '7px 10px',
-                      borderRadius: '7px',
-                      border: 'none',
-                      background: '#10b981',
-                      color: '#fff',
-                      fontWeight: 800,
-                      fontSize: '12px',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    🎫 Raise Civic Token Now (+25 pts)
-                  </button>
+                  <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div style={{
+                      fontSize: '11px',
+                      padding: '5px 8px',
+                      borderRadius: '6px',
+                      background: 'rgba(255,255,255,0.75)',
+                      color: '#065f46',
+                      border: '1px solid #a7f3d0',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '6px',
+                    }}>
+                      <span>
+                        📍{' '}
+                        {(msg.actionReport.latitude ?? gpsData.latitude) != null
+                          ? `${(msg.actionReport.location?.streetName || gpsData.location?.streetName || 'GPS Locked')} (${Number(msg.actionReport.latitude ?? gpsData.latitude).toFixed(4)}, ${Number(msg.actionReport.longitude ?? gpsData.longitude).toFixed(4)})`
+                          : 'GPS not locked yet'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const fix = await refreshChatGps();
+                          if (fix) {
+                            setMessages((prev) =>
+                              prev.map((m, idx) =>
+                                idx === i && m.actionReport
+                                  ? {
+                                      ...m,
+                                      actionReport: {
+                                        ...m.actionReport,
+                                        latitude: fix.latitude,
+                                        longitude: fix.longitude,
+                                        location: fix.location,
+                                      },
+                                    }
+                                  : m
+                              )
+                            );
+                          }
+                        }}
+                        style={{
+                          padding: '2px 6px',
+                          borderRadius: '5px',
+                          border: '1px solid #10b981',
+                          background: '#ecfdf5',
+                          color: '#047857',
+                          fontWeight: 700,
+                          fontSize: '10px',
+                          cursor: 'pointer',
+                          flexShrink: 0,
+                        }}
+                      >
+                        🔄 GPS
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRaiseTokenFromChat(msg.actionReport, i)}
+                      style={{
+                        width: '100%',
+                        padding: '7px 10px',
+                        borderRadius: '7px',
+                        border: 'none',
+                        background: '#10b981',
+                        color: '#fff',
+                        fontWeight: 800,
+                        fontSize: '12px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      🎫 Raise Civic Token Now (+25 pts)
+                    </button>
+                  </div>
                 )}
                 {msg.raisedTokenId && (
                   <div style={{ marginTop: '6px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
