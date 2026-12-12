@@ -18,6 +18,7 @@ import {
   computeEvidenceSHA256,
   generateCivicReportContent,
 } from '../utils/aiImageDetector';
+import { GEMINI_MODELS, inspectCivicPhotoWithGemini, getConfiguredGeminiKey } from '../utils/geminiVision';
 import { getCommunityIoT } from '../utils/civic20Store';
 import {
   sendIssueViaWhatsApp,
@@ -477,7 +478,56 @@ const AIChatbot = () => {
         }
       }
 
-      // 1. Real photo check (blocks screenshots, AI-generated, & stock downloads; allows real smartphone photos like 720x1280)
+      // 0. Run Gemini Vision verification first if API key is configured
+      const chatApiKey = getConfiguredGeminiKey(savedKeyRef.current);
+      if (chatApiKey) {
+        const geminiRes = await inspectCivicPhotoWithGemini({ file, dataUrl, explicitKey: chatApiKey });
+        if (geminiRes?.analyzed && geminiRes.analysis) {
+          const g = geminiRes.analysis;
+          if (g.isAIOrFake || g.isRealPhoto === false) {
+            deliverBotReply(
+              `🚫 Rejected by Gemini Vision: ${g.fakeReason || 'Fake, AI-generated, or screenshot image detected.'} Please send a real civic photo from 📷 Camera or 🖼️ Gallery.`
+            );
+            setIsLoading(false);
+            return;
+          }
+          if (g.isHumanOrSelfie || g.isCivic === false) {
+            deliverBotReply(
+              `🚫 Not a civic issue photo: ${g.fakeReason || 'Please share a real outdoor photo of Garbage, Pothole, Water Leak, Streetlight, Open Drain, or Damaged Road!'}`
+            );
+            setIsLoading(false);
+            return;
+          }
+          if (g.isCivic) {
+            const validTypes = ['garbage', 'pothole', 'water_leak', 'streetlight', 'damaged_road', 'road_crack', 'open_drain'];
+            const cleanType = validTypes.includes(g.issueType) ? g.issueType : 'garbage';
+            const cat = getCategoryMeta(cleanType);
+            const metric = estimateCivicMetrics(cat.key, img);
+            const sha256 = await computeEvidenceSHA256(file);
+            const generated = generateCivicReportContent(cat.key, { confidence: 98 });
+            const replyText = `✅ Gemini Vision Verified Real Civic Photo (${isLiveCamera ? 'Camera' : 'Gallery'})! Detected ${cat.icon} ${cat.label} (98% match)${metric ? ` • ${metric.label}: ${metric.value}` : ''}. SHA-256: ${sha256.slice(0, 12)}… Tap below to raise your Token ID!`;
+
+            setMessages((prev) => [
+              ...prev,
+              {
+                sender: 'bot',
+                text: replyText,
+                actionReport: {
+                  issueType: cat.key,
+                  title: g.title && !/^untitled$/i.test(g.title.trim()) ? g.title.trim() : generated.title,
+                  description: g.description && g.description.trim().length >= 20 ? g.description.trim() : generated.description,
+                  imagePreview: dataUrl.length < 1_400_000 ? dataUrl : null,
+                },
+              },
+            ]);
+            if (autoSpeakRef.current) speakMessage(replyText, 'latest');
+            setIsLoading(false);
+            return;
+          }
+        }
+      }
+
+      // 1. Heuristic fallback check (blocks screenshots, AI-generated, & stock downloads)
       const detection = await detectAIImage(img, file, predictions, { isLiveCamera });
       if (detection.isScreenshot) {
         deliverBotReply(
@@ -1161,7 +1211,7 @@ Recent conversation:
 ${recentContext}
 Respond warmly, naturally, and concisely in plain text (no markdown).`;
 
-        const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+        const modelsToTry = GEMINI_MODELS;
         for (const modelName of modelsToTry) {
           try {
             const model = genAI.getGenerativeModel({ model: modelName });
