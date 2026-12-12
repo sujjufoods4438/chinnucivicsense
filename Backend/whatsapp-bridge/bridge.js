@@ -1,5 +1,5 @@
 /**
- * CivicSense AI 2.0 — Real WhatsApp Linked-Device Bridge Server (Port 5055)
+ * CivicSense AI — Real WhatsApp Linked-Device Bridge Server (Port 5055)
  * Links directly to your real WhatsApp account via QR scan (just like WhatsApp Web),
  * runs the CivicSense AI Option Agent directly INSIDE real WhatsApp chats,
  * verifies real photos (rejecting screenshots & AI square sizes), raises Token IDs,
@@ -96,7 +96,7 @@ function getSession(jid) {
 
 function buildLanguageMenuText(phoneDigits = '') {
   return [
-    `🙏 *Welcome to CivicSense AI 2.0 WhatsApp Services* (+${phoneDigits || 'Citizen'})!`,
+    `🙏 *Welcome to CivicSense AI WhatsApp Services* (+${phoneDigits || 'Citizen'})!`,
     '',
     '1️⃣ *Step 1: Please select your preferred language first (Reply 1–6):*',
     '*1* — English',
@@ -111,7 +111,7 @@ function buildLanguageMenuText(phoneDigits = '') {
 function buildMainMenuText(lang = 'en', banner = '', phoneDigits = '') {
   const aboutByLang = {
     en: {
-      title: '🏛️ *CivicSense AI 2.0 — Civic Services*',
+      title: '🏛️ *CivicSense AI — Civic Services*',
       about: 'CivicSense AI lets you upload real civic photos, auto-capture live GPS, submit directly to the Municipal Database, track Token IDs & monitor IoT alerts.',
       opts: [
         '*1* — 📸 Upload Civic Issue Image (Auto-GPS & Submit)',
@@ -123,7 +123,7 @@ function buildMainMenuText(lang = 'en', banner = '', phoneDigits = '') {
       ],
     },
     te: {
-      title: '🏛️ *సివిక్‌సెన్స్ AI 2.0 — పౌర సేవలు*',
+      title: '🏛️ *సివిక్‌సెన్స్ AI — పౌర సేవలు*',
       about: 'నిజమైన ఫోటోలు అప్‌లోడ్ చేసి, ఆటోమేటిక్ GPS లోకేషన్‌తో మునిసిపల్ డేటాబేస్‌కు ఫిర్యాదు పంపండి & టోకెన్ ట్రాక్ చేయండి.',
       opts: [
         '*1* — 📸 పౌర సమస్య ఫోటో అప్‌లోడ్ (Auto-GPS & Submit)',
@@ -135,7 +135,7 @@ function buildMainMenuText(lang = 'en', banner = '', phoneDigits = '') {
       ],
     },
     hi: {
-      title: '🏛️ *सिविकसेंस AI 2.0 — नागरिक सेवाएँ*',
+      title: '🏛️ *सिविकसेंस AI — नागरिक सेवाएँ*',
       about: 'असली फ़ोटो अपलोड करें, लाइव GPS स्वतः कैप्चर करें और सीधे म्युनिसिपल डेटाबेस में शिकायत दर्ज कर टोकन ट्रैक करें।',
       opts: [
         '*1* — 📸 समस्या की फ़ोटो अपलोड करें (Auto-GPS & Submit)',
@@ -265,7 +265,7 @@ async function handleIncomingMessage(msg) {
       await sendReply(
         jid,
         [
-          '🚀 *Redirecting from WhatsApp Web to CivicSense AI 2.0 Application:*',
+          '🚀 *Redirecting from WhatsApp Web to CivicSense AI Application:*',
           '',
           `📷 *Open Report Issue (Auto-GPS + Auto-Submit):*\n${buildAppRedirectUrl('/report-issue', { autoGpsSubmit: '1', lang: session.lang, wa_phone: jidDigits })}`,
           '',
@@ -357,7 +357,7 @@ async function handleIncomingMessage(msg) {
       await sendReply(
         jid,
         [
-          '🚨 *CivicSense 2.0 Emergency Helplines*',
+          '🚨 *CivicSense AI Emergency Helplines*',
           '',
           '• Municipal Control Room: *1913*',
           '• Flood & Disaster Rescue: *1077*',
@@ -608,7 +608,7 @@ async function startWhatsAppSocket() {
       version,
       auth: state,
       logger: pino({ level: 'silent' }),
-      browser: ['CivicSense AI 2.0', 'Chrome', '120.0.0'],
+      browser: ['CivicSense AI', 'Chrome', '120.0.0'],
       printQRInTerminal: false,
       markOnlineOnConnect: false,
     });

@@ -338,7 +338,7 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
         <div style={{ maxWidth: '420px', margin: '0 auto', textAlign: 'center' }}>
           <div style={{ fontSize: '36px', marginBottom: '8px' }}>💬</div>
           <h4 style={{ margin: '0 0 6px', fontSize: '18px', fontWeight: 900, color: '#4ade80' }}>
-            CivicSense AI 2.0 — WhatsApp Services Login
+            CivicSense AI — WhatsApp Services Login
           </h4>
           <p style={{ margin: '0 0 16px', fontSize: '12.5px', color: '#94a3b8', lineHeight: 1.5 }}>
             Enter your WhatsApp mobile number to sign in, choose your language, explore CivicSense Services, and upload civic issue photos with automatic GPS & database submission.
@@ -443,7 +443,7 @@ function WhatsAppAIAgent({ phone = '', onToast }) {
           </div>
           <div>
             <div style={{ color: '#e9edef', fontWeight: 800, fontSize: '13.5px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span>CivicSense AI 2.0 • WhatsApp Services</span>
+              <span>CivicSense AI • WhatsApp Services</span>
               <span style={{ fontSize: '10px', background: '#00a884', color: '#022c22', padding: '1px 6px', borderRadius: '999px', fontWeight: 900 }}>
                 ✓ VERIFIED
               </span>

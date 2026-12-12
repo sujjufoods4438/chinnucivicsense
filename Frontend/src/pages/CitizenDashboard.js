@@ -27,7 +27,6 @@ import {
   getIssueRatings,
   rateIssueResolution,
 } from '../utils/civic20Store';
-import CivicSense2Hub from './CivicSense2Hub';
 import WhatsAppConnectCard from '../components/WhatsAppConnectCard';
 import { sendIssueViaWhatsApp, saveWhatsAppConfig } from '../utils/whatsappConnect';
 
@@ -219,7 +218,7 @@ function CitizenDashboard() {
         setNotification(`🟢 Redirected from WhatsApp Web! Token ${waToken} is live on your CivicSense Dashboard.`);
       } else {
         setNotification(
-          `🟢 Redirected from WhatsApp Web${waPhone ? ` (+${waPhone})` : ''} — Connected to CivicSense AI 2.0!`
+          `🟢 Redirected from WhatsApp Web${waPhone ? ` (+${waPhone})` : ''} — Connected to CivicSense AI!`
         );
       }
     }
@@ -376,30 +375,6 @@ function CitizenDashboard() {
             <span>🌍</span> {t('cs2.nav.community')}
           </button>
           <button
-            className={`cd-nav-item ${activeTab === 'cs2_all50' ? 'active' : ''}`}
-            onClick={() => setActiveTab('cs2_all50')}
-          >
-            <span>⚡</span> {t('cs2.nav.all50')}
-          </button>
-          <button
-            className={`cd-nav-item ${activeTab === 'cs2_iot' ? 'active' : ''}`}
-            onClick={() => setActiveTab('cs2_iot')}
-          >
-            <span>🏙️</span> {t('cs2.nav.iot')}
-          </button>
-          <button
-            className={`cd-nav-item ${activeTab === 'cs2_field' ? 'active' : ''}`}
-            onClick={() => setActiveTab('cs2_field')}
-          >
-            <span>👷</span> {t('cs2.nav.field')}
-          </button>
-          <button
-            className={`cd-nav-item ${activeTab === 'cs2_security' ? 'active' : ''}`}
-            onClick={() => setActiveTab('cs2_security')}
-          >
-            <span>🛡️</span> {t('cs2.nav.security')}
-          </button>
-          <button
             className={`cd-nav-item ${activeTab === 'cs2_whatsapp' ? 'active' : ''}`}
             onClick={() => setActiveTab('cs2_whatsapp')}
             style={{ color: activeTab === 'cs2_whatsapp' ? '#fff' : '#4ade80' }}
@@ -515,24 +490,11 @@ function CitizenDashboard() {
           </div>
         )}
 
-        {/* Native Embedded CivicSense 2.0 Workspace Tabs inside Main Website */}
+        {/* Workspace Tabs */}
         {activeTab === 'cs2_whatsapp' ? (
           <WhatsAppConnectCard
             onToast={(m) => setNotification(m)}
             onReportsSynced={() => fetchUserIssues()}
-          />
-        ) : activeTab.startsWith('cs2_') ? (
-          <CivicSense2Hub
-            embedded
-            initialTab={
-              activeTab === 'cs2_iot'
-                ? 'iot'
-                : activeTab === 'cs2_field'
-                  ? 'field'
-                  : activeTab === 'cs2_security'
-                    ? 'security'
-                    : 'all50'
-            }
           />
         ) : (
         <>
@@ -653,18 +615,18 @@ function CitizenDashboard() {
               🌍 Community Feed
             </button>
             <button
-              onClick={() => setActiveTab('cs2_all50')}
+              onClick={() => setActiveTab('cs2_whatsapp')}
               style={{
                 padding: '10px 20px',
                 borderRadius: '8px',
                 border: 'none',
-                background: 'linear-gradient(135deg, #f59e0b, #ef4444)',
+                background: '#16a34a',
                 color: '#fff',
-                fontWeight: 800,
+                fontWeight: 700,
                 cursor: 'pointer',
               }}
             >
-              ⚡ Smart Civic Services
+              💬 WhatsApp Services
             </button>
           </div>
           <input
@@ -1005,10 +967,10 @@ function CitizenDashboard() {
                           </div>
                         )}
 
-                        {/* CivicSense 2.0 Inline Timeline & 5-Star Resolution Rating */}
+                        {/* CivicSense AI Inline Timeline & 5-Star Resolution Rating */}
                         <div style={{ marginTop: '14px', padding: '12px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
                           <div style={{ fontWeight: 700, fontSize: '12.5px', color: '#0f172a', marginBottom: '8px' }}>
-                            ⏱️ Complaint Action Timeline (CivicSense 2.0)
+                            ⏱️ Complaint Action Timeline (CivicSense AI)
                           </div>
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '8px', marginBottom: '10px' }}>
                             {buildComplaintTimeline(issue).map((st, idx) => (

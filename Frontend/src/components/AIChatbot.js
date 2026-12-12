@@ -131,7 +131,7 @@ function buildHumanAndCivicReply(query, langCode = 'en', history = []) {
     return `Just hanging out here chatting with you and keeping an eye on our smart city sensors, ${firstName}! 😄 What are you up to?`;
   }
   if (/(who are you|what is your name|your name|who made you|who created you)/i.test(q)) {
-    return `I'm CivicBot 2.0 — your friendly daily chat & smart city AI built by Sujju Software Solutions! 🤖 I love everyday conversations and verifying real camera/gallery civic photos.`;
+    return `I'm CivicBot AI — your friendly daily chat & smart city AI built by Sujju Software Solutions! 🤖 I love everyday conversations and verifying real camera/gallery civic photos.`;
   }
   if (/(tell me a joke|joke|make me laugh|funny)/i.test(q)) {
     return pickRandom(JOKES);
@@ -175,11 +175,11 @@ function buildHumanAndCivicReply(query, langCode = 'en', history = []) {
 
   if (q.includes('whatsapp') || q.includes('wa.me') || q.includes('wa link')) {
     const waLinks = getWhatsAppIntegrationLinks();
-    return `Here are your CivicSense 2.0 WhatsApp links — WhatsApp Web: ${waLinks.waWebLink} | WhatsApp API: ${waLinks.waApiLink} — Tap 💬 WA at the top of this chat to enter your number, copy, or open WhatsApp Web directly!`;
+    return `Here are your CivicSense AI WhatsApp links — WhatsApp Web: ${waLinks.waWebLink} | WhatsApp API: ${waLinks.waApiLink} — Tap 💬 WA at the top of this chat to enter your number, copy, or open WhatsApp Web directly!`;
   }
 
   if (q.includes('noise') || q.includes('clarity') || q.includes('cancel') || q.includes('background') || q.includes('echo')) {
-    return `Noise Cancellation & Voice Clarity is built right into CivicBot 2.0! Keep ✨ NC enabled in the top bar — it combines hardware noise suppression, echo cancellation, 115Hz rumble removal, speech-presence boost, compression, and an adaptive noise gate so your 🎙️ Voice Messages sound crisp and clear!`;
+    return `Noise Cancellation & Voice Clarity is built right into CivicBot AI! Keep ✨ NC enabled in the top bar — it combines hardware noise suppression, echo cancellation, 115Hz rumble removal, speech-presence boost, compression, and an adaptive noise gate so your 🎙️ Voice Messages sound crisp and clear!`;
   }
 
   if (q.includes('voice') || q.includes('speak') || q.includes('audio') || q.includes('mic') || q.includes('call')) {
@@ -606,7 +606,7 @@ const AIChatbot = () => {
       setShowKeyConfig(false);
       setMessages((prev) => [
         ...prev,
-        { text: 'Switched to CivicBot 2.0 Built-in Daily Chat & Smart Engine (no API key needed).', sender: 'bot' },
+        { text: 'Switched to CivicBot AI Built-in Daily Chat & Smart Engine (no API key needed).', sender: 'bot' },
       ]);
       return;
     }
@@ -1153,8 +1153,8 @@ const AIChatbot = () => {
           .map((m) => `${m.sender === 'user' ? 'User' : 'CivicBot'}: ${m.text}`)
           .join('\n');
 
-        const prompt = `You are CivicBot 2.0, a warm, friendly, natural human-conversation AI companion AND smart city assistant for CivicSense AI 2.0 (by Sujju Software Solutions).
-Chat naturally like a helpful friend for everyday daily human conversations (greetings, feelings, advice, jokes, study/work questions, life chats), AND help with CivicSense AI 2.0 features (in-chat camera/gallery real photo verification, Token IDs, Community Feed, Leaderboard, Power BI Analytics, Smart Civic Services, Digital Twin, IoT sensors).
+        const prompt = `You are CivicBot AI, a warm, friendly, natural human-conversation AI companion AND smart city assistant for CivicSense AI (by Sujju Software Solutions).
+Chat naturally like a helpful friend for everyday daily human conversations (greetings, feelings, advice, jokes, study/work questions, life chats), AND help with CivicSense AI features (in-chat camera/gallery real photo verification, Token IDs, Community Feed, Leaderboard, Power BI Analytics, Smart Civic Services, Digital Twin, IoT sensors).
 The user's active UI language is ${activeLangName}. Respond in ${activeLangName} unless the user writes or speaks in another language.
 ${isVoiceMessage ? 'The user sent this as a voice message. Keep your reply conversational, concise, and natural when spoken aloud.' : ''}
 Recent conversation:
@@ -1236,7 +1236,7 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
             }}
           >
             <div>
-              <div style={{ fontSize: '14px' }}>🤖 CivicBot 2.0 • Voice & Camera</div>
+              <div style={{ fontSize: '14px' }}>🤖 CivicBot AI • Voice & Camera</div>
               <div style={{ fontSize: '10.5px', opacity: 0.9, fontWeight: 500 }}>
                 {voiceChatMode
                   ? '🟢 Live Hands-Free Voice Conversation'
@@ -1336,7 +1336,7 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
           {showWhatsAppPanel && (() => {
             const waLinks = getWhatsAppIntegrationLinks(
               waPhoneDraft,
-              'Hi CivicSense AI 2.0! I am connecting from CivicBot 2.0 to report/track a civic issue.'
+              'Hi CivicSense AI! I am connecting from CivicBot AI to report/track a civic issue.'
             );
             return (
               <div
@@ -1417,7 +1417,7 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
                       sendWhatsAppMessage({
                         phone: waPhoneDraft,
                         message:
-                          'Hi CivicSense AI 2.0! I am connecting from CivicBot 2.0 to report/track a civic issue.',
+                          'Hi CivicSense AI! I am connecting from CivicBot AI to report/track a civic issue.',
                       })
                     }
                     style={{ padding: '6px 8px', borderRadius: '6px', border: 'none', background: '#059669', color: '#fff', fontWeight: 800, fontSize: '11px', cursor: 'pointer' }}
@@ -1958,7 +1958,7 @@ Respond warmly, naturally, and concisely in plain text (no markdown).`;
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          title="Open CivicBot 2.0 — Daily Chat, Live Camera & Gallery Photo AI"
+          title="Open CivicBot AI — Daily Chat, Live Camera & Gallery Photo AI"
           style={{
             width: '60px',
             height: '60px',

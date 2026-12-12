@@ -7,7 +7,7 @@ const {
 } = require('../utils/whatsappAgentEngine');
 
 /**
- * CivicSense AI 2.0 — WhatsApp Integration Routes
+ * CivicSense AI — WhatsApp Integration Routes
  * Supports Meta WhatsApp Business Cloud API webhook & outbound alerts
  * (and gracefully returns a wa.me deep-link when Cloud API env vars aren't configured).
  */
@@ -18,7 +18,7 @@ router.get('/link', (req, res) => {
   let digits = rawPhone.replace(/[^\d]/g, '');
   if (digits.length === 10) digits = `91${digits}`;
   const text = String(
-    req.query.text || 'Hi CivicSense AI 2.0! I want to report or track a civic issue.'
+    req.query.text || 'Hi CivicSense AI! I want to report or track a civic issue.'
   );
   const encoded = encodeURIComponent(text);
   const waApiLink = `https://api.whatsapp.com/send?phone=${digits}&text=${encoded}`;

@@ -72,13 +72,33 @@ export async function scanFileForAISignatures(file) {
   return hits;
 }
 
+const MOBILE_CAMERA_BRANDS =
+  /apple|iphone|samsung|xiaomi|redmi|poco|oneplus|vivo|oppo|realme|google|pixel|motorola|moto|nothing|sony|nokia|huawei|honor|tecno|infinix|iqoo|asus|lenovo/i;
+
+function parseExifDateMs(raw = '') {
+  const m = String(raw || '').match(/(\d{4}):(\d{2}):(\d{2})\s+(\d{2}):(\d{2}):(\d{2})/);
+  if (!m) return null;
+  const d = new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}`);
+  return Number.isNaN(d.getTime()) ? null : d.getTime();
+}
+
 /**
  * Parses JPEG APP1 EXIF segment and verifies genuine TIFF camera hardware tags
- * (Make 0x010F, Model 0x0110, ExifIFD 0x8769, DateTime 0x0132, GPS 0x8825).
- * Real photos taken by phone/DSLR cameras carry these tags; AI-generated & web images do not.
+ * (Make 0x010F, Model 0x0110, ExifIFD 0x8769, DateTime 0x0132, DateTimeOriginal 0x9003, GPS 0x8825).
+ * Real photos taken by mobile cameras carry these tags; AI-generated & web images do not.
  */
 export async function inspectCameraExif(file) {
-  const empty = { hasExif: false, hasCameraHardware: false, cameraMake: '', cameraModel: '', tagsFound: [] };
+  const empty = {
+    hasExif: false,
+    hasCameraHardware: false,
+    isMobileHardware: false,
+    hasExifGps: false,
+    cameraMake: '',
+    cameraModel: '',
+    exifDateTime: '',
+    exifDateTimeMs: null,
+    tagsFound: [],
+  };
   if (!file || (file.type !== 'image/jpeg' && file.type !== 'image/jpg')) {
     return empty;
   }
@@ -126,6 +146,8 @@ export async function inspectCameraExif(file) {
               const tagsFound = [];
               let cameraMake = '';
               let cameraModel = '';
+              let exifDateTime = '';
+              let exifIfdPtr = null;
 
               const readAsciiTag = (count, valueOffset) => {
                 if (count <= 0 || count > 128) return '';
@@ -154,23 +176,48 @@ export async function inspectCameraExif(file) {
                   cameraModel = readAsciiTag(count, pos + 8);
                 } else if (tag === 0x8769) {
                   tagsFound.push('ExifIFD');
+                  exifIfdPtr = tiffStart + view.getUint32(pos + 8, littleEndian);
                 } else if (tag === 0x8825) {
                   tagsFound.push('GPS');
                 } else if (tag === 0x0132) {
                   tagsFound.push('DateTime');
+                  exifDateTime = readAsciiTag(count, pos + 8);
                 }
               }
 
-              // Real camera photo has Make or Model (not software-only EXIF) OR ExifIFD + DateTime
+              // Read DateTimeOriginal (0x9003) inside ExifIFD if available
+              if (exifIfdPtr && exifIfdPtr + 2 < arr.length) {
+                const subCount = view.getUint16(exifIfdPtr, littleEndian);
+                for (let sIdx = 0; sIdx < subCount; sIdx++) {
+                  const spos = exifIfdPtr + 2 + sIdx * 12;
+                  if (spos + 12 > arr.length) break;
+                  const stag = view.getUint16(spos, littleEndian);
+                  const scount = view.getUint32(spos + 4, littleEndian);
+                  if (stag === 0x9003) {
+                    const dto = readAsciiTag(scount, spos + 8);
+                    if (dto) {
+                      exifDateTime = dto;
+                      tagsFound.push('DateTimeOriginal');
+                    }
+                  }
+                }
+              }
+
               const hasCameraHardware =
                 Boolean(cameraMake || cameraModel) ||
-                (tagsFound.includes('ExifIFD') && (tagsFound.includes('DateTime') || tagsFound.includes('GPS')));
+                (tagsFound.includes('ExifIFD') && (tagsFound.includes('DateTime') || tagsFound.includes('DateTimeOriginal') || tagsFound.includes('GPS')));
+              const combinedMakeModel = `${cameraMake} ${cameraModel}`.trim();
+              const isMobileHardware = MOBILE_CAMERA_BRANDS.test(combinedMakeModel) || tagsFound.includes('GPS');
 
               resolve({
                 hasExif: true,
                 hasCameraHardware,
+                isMobileHardware,
+                hasExifGps: tagsFound.includes('GPS'),
                 cameraMake,
                 cameraModel,
+                exifDateTime,
+                exifDateTimeMs: parseExifDateMs(exifDateTime),
                 tagsFound,
               });
               return;
@@ -251,6 +298,36 @@ function computeEdgeScore(data, width = 128) {
   if (cv < 0.5) return 58;
   if (cv < 0.7) return 76;
   return 86;
+}
+
+// Measures real-time 2D spatial high-frequency texture energy (separates genuine camera micro-texture from smooth AI/UI fills)
+function computeFrequencyScore(data, width = 128) {
+  let midHighFreqCount = 0;
+  let total = 0;
+  for (let y = 1; y < width - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const c = (y * width + x) * 4;
+      const l = (y * width + (x - 1)) * 4;
+      const r = (y * width + (x + 1)) * 4;
+      const u = ((y - 1) * width + x) * 4;
+      const d = ((y + 1) * width + x) * 4;
+
+      const lumC = 0.299 * data[c] + 0.587 * data[c + 1] + 0.114 * data[c + 2];
+      const lumL = 0.299 * data[l] + 0.587 * data[l + 1] + 0.114 * data[l + 2];
+      const lumR = 0.299 * data[r] + 0.587 * data[r + 1] + 0.114 * data[r + 2];
+      const lumU = 0.299 * data[u] + 0.587 * data[u + 1] + 0.114 * data[u + 2];
+      const lumD = 0.299 * data[d] + 0.587 * data[d + 1] + 0.114 * data[d + 2];
+
+      const hf = Math.abs(4 * lumC - lumL - lumR - lumU - lumD);
+      total++;
+      if (hf >= 4 && hf <= 90) midHighFreqCount++;
+    }
+  }
+  const ratio = midHighFreqCount / (total || 1);
+  if (ratio < 0.12) return 32;
+  if (ratio < 0.24) return 56;
+  if (ratio < 0.38) return 76;
+  return 90;
 }
 
 function computeChannelScore(data) {
@@ -805,17 +882,38 @@ export async function detectAIImage(imgElement, file = null, predictions = null,
 
   const noiseScore = computeNoiseScore(data, width);
   const edgeScore = computeEdgeScore(data, width);
+  const frequencyScore = computeFrequencyScore(data, width);
   const channelScore = computeChannelScore(data, width);
   const blockScore = computeBlockScore(data, width);
 
-  let exifInfo = { hasExif: false, hasCameraHardware: false, cameraMake: '', cameraModel: '', tagsFound: [] };
+  let exifInfo = {
+    hasExif: false,
+    hasCameraHardware: false,
+    isMobileHardware: false,
+    hasExifGps: false,
+    cameraMake: '',
+    cameraModel: '',
+    exifDateTime: '',
+    exifDateTimeMs: null,
+    tagsFound: [],
+  };
   let aiByteSignals = [];
   let hasAiFilename = false;
   let hasAiDimensions = false;
 
   if (isLiveCamera) {
-    // Live WebRTC camera stream verified directly from hardware sensor
-    exifInfo = { hasExif: true, hasCameraHardware: true, cameraMake: 'Live Camera', cameraModel: 'WebRTC', tagsFound: ['LiveStream'] };
+    // Live camera stream verified directly from hardware sensor + real-time timestamp
+    exifInfo = {
+      hasExif: true,
+      hasCameraHardware: true,
+      isMobileHardware: true,
+      hasExifGps: false,
+      cameraMake: 'Live Mobile/Camera Sensor',
+      cameraModel: 'Real-Time Stream',
+      exifDateTime: new Date().toLocaleString('en-IN'),
+      exifDateTimeMs: Date.now(),
+      tagsFound: ['LiveStream', 'RealTimeTimestamp'],
+    };
   } else if (file) {
     const fileName = (file.name || '').toLowerCase();
     hasAiFilename = AI_FILENAME_PATTERNS.some((p) => p.test(fileName));
@@ -823,16 +921,26 @@ export async function detectAIImage(imgElement, file = null, predictions = null,
     // 1. Scan raw bytes for C2PA / XMP / Google AI / OpenAI / Midjourney / SD signatures
     aiByteSignals = await scanFileForAISignatures(file);
 
-    // 2. Optional camera metadata inspection (advisory only — does not block real gallery photos)
+    // 2. Inspect mobile camera EXIF hardware, timestamp & GPS tags
     exifInfo = await inspectCameraExif(file);
 
-    // 3. Check for AI-generator canonical diffusion sizes (e.g. 1024x1024, 1408x768, 1344x768, 1536x1024)
+    // 3. Check for AI-generator canonical diffusion sizes
     const w = imgElement?.naturalWidth || imgElement?.width || 0;
     const h = imgElement?.naturalHeight || imgElement?.height || 0;
     if (w > 0 && h > 0) {
       hasAiDimensions = AI_CANONICAL_DIMENSIONS.some(([aw, ah]) => w === aw && h === ah);
     }
   }
+
+  // Real-time timestamp freshness calculation
+  const refTimestampMs = exifInfo.exifDateTimeMs || file?.lastModified || Date.now();
+  const timestampAgeDays = Math.max(0, (Date.now() - refTimestampMs) / (1000 * 60 * 60 * 24));
+  const timestampScore = isLiveCamera
+    ? 98
+    : exifInfo.exifDateTimeMs
+      ? (timestampAgeDays <= 30 ? 94 : timestampAgeDays <= 365 ? 82 : 70)
+      : (timestampAgeDays <= 30 ? 80 : 66);
+  const timestampLabel = exifInfo.exifDateTime || new Date(refTimestampMs).toLocaleString('en-IN');
 
   const googleCheck = isLiveCamera
     ? { isGoogleImage: false, confidence: 0, signals: [], reason: 'Captured directly from live camera hardware' }
@@ -847,12 +955,14 @@ export async function detectAIImage(imgElement, file = null, predictions = null,
     contentCheck = await classifyCivicContent(predictions, file, imgElement);
   }
 
-  const weights = { exif: 0.15, noise: 0.3, edge: 0.25, channel: 0.15, block: 0.15 };
-  const effectiveExifScore = isLiveCamera ? 96 : exifInfo.hasCameraHardware ? 96 : 68;
+  const weights = { exif: 0.14, noise: 0.24, edge: 0.22, frequency: 0.18, timestamp: 0.10, channel: 0.06, block: 0.06 };
+  const effectiveExifScore = isLiveCamera ? 96 : exifInfo.isMobileHardware ? 98 : exifInfo.hasCameraHardware ? 92 : 68;
   let finalScore =
     effectiveExifScore * weights.exif +
     noiseScore * weights.noise +
     edgeScore * weights.edge +
+    frequencyScore * weights.frequency +
+    timestampScore * weights.timestamp +
     channelScore * weights.channel +
     blockScore * weights.block;
 
@@ -867,6 +977,8 @@ export async function detectAIImage(imgElement, file = null, predictions = null,
     exifScore: effectiveExifScore,
     noiseScore,
     edgeScore,
+    frequencyScore,
+    timestampScore,
     channelScore,
     blockScore,
     googleScore: 100 - googleCheck.confidence,
@@ -874,8 +986,11 @@ export async function detectAIImage(imgElement, file = null, predictions = null,
     finalScore: Math.round(finalScore),
   };
 
-  // STRICT ANTI-SCREENSHOT, ANTI-AI & ANTI-STOCK RULES:
-  const looksSynthetic = (noiseScore <= 25 && edgeScore <= 58) || (noiseScore <= 45 && edgeScore <= 35 && blockScore <= 65);
+  // STRICT ANTI-SCREENSHOT, ANTI-AI & MOBILE CAMERA EDGE+FREQUENCY+NOISE RULES:
+  const looksSynthetic =
+    (noiseScore <= 25 && edgeScore <= 58) ||
+    (frequencyScore <= 32 && noiseScore <= 45) ||
+    (noiseScore <= 45 && edgeScore <= 35 && blockScore <= 65);
 
   const rejectionReasons = [];
   if (screenshotCheck.isScreenshot) {
@@ -894,19 +1009,19 @@ export async function detectAIImage(imgElement, file = null, predictions = null,
     rejectionReasons.push(`Image dimensions (${imgElement?.naturalWidth}x${imgElement?.naturalHeight}) match standard AI/web generator output`);
   }
   if (looksSynthetic) {
-    rejectionReasons.push('Pixel noise & edge gradient distribution indicates synthetic/AI-generated imagery');
+    rejectionReasons.push('Real-time edge, spatial frequency & sensor noise profile failed camera check');
   }
 
   const isReal = isLiveCamera
-    ? !looksSynthetic && finalScore >= 50
-    : rejectionReasons.length === 0 && finalScore >= 52;
+    ? !looksSynthetic && finalScore >= 52
+    : rejectionReasons.length === 0 && finalScore >= 54;
 
   const cameraLabel = [exifInfo.cameraMake, exifInfo.cameraModel].filter(Boolean).join(' ').trim();
   const reason = !isReal
     ? rejectionReasons.join(' • ')
     : isLiveCamera
-      ? 'Verified real-time camera capture — authentic live photo'
-      : `Verified real gallery photo${cameraLabel ? ` (${cameraLabel})` : ''}`;
+      ? `Verified live mobile/camera capture (Edge ${edgeScore}% • Freq ${frequencyScore}% • Noise ${noiseScore}%)`
+      : `Verified real mobile photo${cameraLabel ? ` (${cameraLabel})` : ''} • Edge ${edgeScore}% • Freq ${frequencyScore}% • Noise ${noiseScore}%`;
 
   return {
     isReal,
@@ -916,6 +1031,8 @@ export async function detectAIImage(imgElement, file = null, predictions = null,
     reason,
     rejectionReasons,
     exifInfo,
+    timestampLabel,
+    timestampScore,
     aiByteSignals,
     googleCheck,
     screenshotCheck,

@@ -84,12 +84,12 @@ function getResolutionHours(issue) {
   return Math.max(4, Math.round(base * priorityMult + variance));
 }
 
-const Analytics = () => {
+const Analytics = ({ embedded = false, issuesOverride = null }) => {
   const { t } = useTranslation();
   const [rawIssues, setRawIssues] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!issuesOverride);
   const [darkTheme, setDarkTheme] = useState(true);
-  const [includeBenchmark, setIncludeBenchmark] = useState(true);
+  const [includeBenchmark, setIncludeBenchmark] = useState(false);
 
   // Power BI Slicers
   const [dateRange, setDateRange] = useState('all'); // '7d' | '30d' | '90d' | 'all'
@@ -113,6 +113,12 @@ const Analytics = () => {
   const activeToken = adminToken || citizenToken;
 
   useEffect(() => {
+    if (Array.isArray(issuesOverride)) {
+      setRawIssues(issuesOverride);
+      setLastSyncedAt(new Date().toLocaleTimeString());
+      setLoading(false);
+      return;
+    }
     const fetchIssues = async () => {
       setLoading(true);
       let apiData = [];
@@ -146,7 +152,7 @@ const Analytics = () => {
       setLoading(false);
     };
     fetchIssues();
-  }, [activeToken, refreshTick]);
+  }, [activeToken, refreshTick, issuesOverride]);
 
   // Combine Live/User Issues with City Benchmark Dataset when enabled
   const allDataset = useMemo(() => {
@@ -494,7 +500,10 @@ const Analytics = () => {
   }
 
   return (
-    <div className={`pbi-root ${darkTheme ? '' : 'pbi-light'}`}>
+    <div
+      className={`pbi-root ${darkTheme ? '' : 'pbi-light'}`}
+      style={embedded ? { minHeight: 'auto', borderRadius: '16px', marginBottom: '26px', padding: '20px' } : undefined}
+    >
       {/* Executive Power BI Command Ribbon */}
       <header className="pbi-topbar">
         <div className="pbi-brand">
@@ -505,32 +514,38 @@ const Analytics = () => {
               <span className="pbi-live-pill">
                 <span className="pbi-live-dot" /> {t('cs2.analytics.liveTelemetry')}
               </span>
-              <span>Showing <strong>{filteredIssues.length}</strong> of <strong>{allDataset.length}</strong> civic tokens</span>
+              <span>Showing <strong>{filteredIssues.length}</strong> of <strong>{allDataset.length}</strong> live database records</span>
               <span>• Synced {lastSyncedAt}</span>
             </div>
           </div>
         </div>
 
         <div className="pbi-actions">
-          <LanguageSelector dark={darkTheme} />
-          <button
-            className="pbi-btn"
-            onClick={() => setRefreshTick((v) => v + 1)}
-            title="Refresh live telemetry & issues"
-          >
-            🔄 Refresh BI
-          </button>
-          <button
-            className="pbi-btn"
-            onClick={() => navigate(adminToken ? '/admin-dashboard' : '/citizen-dashboard')}
-          >
-            ← {t('cs2.nav.dashboard')}
-          </button>
-          <button className="pbi-btn" onClick={() => navigate('/leaderboard')}>
-            🏆 {t('cs2.nav.leaderboard')}
-          </button>
+          {!embedded && <LanguageSelector dark={darkTheme} />}
+          {!issuesOverride && (
+            <button
+              className="pbi-btn"
+              onClick={() => setRefreshTick((v) => v + 1)}
+              title="Refresh live telemetry & issues"
+            >
+              🔄 Refresh BI
+            </button>
+          )}
+          {!embedded && (
+            <>
+              <button
+                className="pbi-btn"
+                onClick={() => navigate(adminToken ? '/admin-dashboard' : '/citizen-dashboard')}
+              >
+                ← {t('cs2.nav.dashboard')}
+              </button>
+              <button className="pbi-btn" onClick={() => navigate('/leaderboard')}>
+                🏆 {t('cs2.nav.leaderboard')}
+              </button>
+            </>
+          )}
           <button className="pbi-btn" onClick={() => setIncludeBenchmark((v) => !v)}>
-            {includeBenchmark ? '📦 City + My Data' : '👤 My Live Data Only'}
+            {includeBenchmark ? '📦 Live + Reference' : '🗄️ Live Database Only'}
           </button>
           <button className="pbi-btn" onClick={() => setDarkTheme((v) => !v)}>
             {darkTheme ? '☀️ Light BI' : '🌙 Dark BI'}

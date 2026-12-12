@@ -50,7 +50,7 @@ function AccessibilityBar() {
   return (
     <div
       role="region"
-      aria-label="CivicSense 2.0 Accessibility and Quick Navigation"
+      aria-label="CivicSense AI Accessibility and Quick Navigation"
       style={{
         position: 'fixed',
         bottom: '18px',
@@ -170,7 +170,7 @@ function AccessibilityBar() {
               textAlign: 'left',
             }}
           >
-            🚀 CivicSense AI 2.0 Hub
+            🚀 CivicSense AI Hub
           </button>
           <button
             type="button"
@@ -214,7 +214,7 @@ function AccessibilityBar() {
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          title="Language, Accessibility & CivicSense 2.0 Quick Menu"
+          title="Language, Accessibility & CivicSense AI Quick Menu"
           style={{
             padding: '10px 14px',
             borderRadius: '999px',
@@ -245,7 +245,7 @@ function AccessibilityBar() {
               boxShadow: '0 6px 20px rgba(245,158,11,0.4)',
             }}
           >
-            🚀 CivicSense 2.0
+            🚀 CivicSense AI
           </button>
         )}
       </div>

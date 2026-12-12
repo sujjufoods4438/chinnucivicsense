@@ -149,7 +149,7 @@ function WhatsAppConnectCard({ compact = false, onToast, onReportsSynced }) {
     e.preventDefault();
     const cat = CATEGORY_LIST.find((c) => c.key === quickCat) || CATEGORY_LIST[0];
     const msg = [
-      '🏛️ *CivicSense AI 2.0 — Quick WhatsApp Report*',
+      '🏛️ *CivicSense AI — Quick WhatsApp Report*',
       `🏷️ *Category:* ${cat.icon} ${cat.label}`,
       `📍 *Location:* ${quickStreet || 'Current Location'}`,
       `📝 *Details:* ${quickNote.trim() || `Reporting a ${cat.label} issue for immediate municipal action.`}`,
@@ -160,7 +160,7 @@ function WhatsAppConnectCard({ compact = false, onToast, onReportsSynced }) {
       phone: config.helplinePhone || config.citizenPhone,
       message: msg,
     });
-    notify('💬 Opened WhatsApp with your formatted CivicSense 2.0 report!');
+    notify('💬 Opened WhatsApp with your formatted CivicSense AI report!');
   };
 
   const handleSendLatestToken = async () => {
@@ -218,7 +218,7 @@ function WhatsAppConnectCard({ compact = false, onToast, onReportsSynced }) {
             💬 Official WhatsApp Integration
           </div>
           <h3 style={{ margin: '4px 0 0', fontSize: '18px', fontWeight: 900, color: '#fff' }}>
-            WhatsApp Connect — CivicSense AI 2.0
+            WhatsApp Connect — CivicSense AI
           </h3>
         </div>
         <span
@@ -643,7 +643,7 @@ function WhatsAppConnectCard({ compact = false, onToast, onReportsSynced }) {
             </div>
             <div style={{ fontSize: '12px', color: '#cbd5e1', lineHeight: 1.45 }}>
               <strong style={{ color: '#4ade80' }}>📱 Scan to Chat on WhatsApp</strong>
-              <div>Point your phone camera to open CivicSense AI 2.0 WhatsApp Helpline directly!</div>
+              <div>Point your phone camera to open CivicSense AI WhatsApp Helpline directly!</div>
             </div>
           </div>
 

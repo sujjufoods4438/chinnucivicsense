@@ -1,5 +1,5 @@
 /**
- * CivicSense AI 2.0 Unified Platform Store
+ * CivicSense AI Unified Platform Store
  * Powers all 50 features across:
  *  - Citizen Experience (1-10)
  *  - Officials & Field Teams (11-20)
@@ -164,7 +164,7 @@ export function downloadIssueReceiptPDF(issue) {
   pdf.rect(0, 0, 210, 40, 'F');
   pdf.setTextColor(255, 255, 255);
   pdf.setFontSize(20);
-  pdf.text('CivicSense AI 2.0 — Official Citizen Receipt', 14, 18);
+  pdf.text('CivicSense AI — Official Citizen Receipt', 14, 18);
   pdf.setFontSize(10);
   pdf.setTextColor(56, 189, 248);
   pdf.text('Sujju Software Solutions • Verified Municipal Infrastructure Proof', 14, 27);

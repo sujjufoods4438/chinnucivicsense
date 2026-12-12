@@ -11,10 +11,9 @@ import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet';
 import { HeatmapLayer } from 'react-leaflet-heatmap-layer-v3';
 import 'leaflet/dist/leaflet.css';
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend, ArcElement, LineElement, PointElement } from 'chart.js';
-import { Bar, Pie, Line } from 'react-chartjs-2';
 import { useTranslation } from 'react-i18next';
 import LanguageSelector from '../components/LanguageSelector';
-import CivicSense2Hub from './CivicSense2Hub';
+import Analytics from './Analytics';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend, ArcElement, LineElement, PointElement);
 
@@ -50,7 +49,6 @@ function AdminDashboard() {
   const [model, setModel] = useState(null);
   const [validatingImage, setValidatingImage] = useState(false);
   const [aiError, setAiError] = useState('');
-  const [adminView, setAdminView] = useState('issues'); // 'issues' | 'cs2'
   const navigate = useNavigate();
 
   const adminToken = localStorage.getItem('adminToken');
@@ -323,12 +321,6 @@ function AdminDashboard() {
             🔔
             {unreadCount > 0 && <span style={{ position: 'absolute', top: -5, right: -10, background: 'red', color: 'white', borderRadius: '50%', padding: '2px 6px', fontSize: '12px' }}>{unreadCount}</span>}
           </div>
-          <button
-            onClick={() => setAdminView(adminView === 'cs2' ? 'issues' : 'cs2')}
-            style={{ padding: '8px 14px', background: adminView === 'cs2' ? '#10b981' : 'linear-gradient(135deg, #f59e0b, #ef4444)', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 700 }}
-          >
-            {adminView === 'cs2' ? `📋 ${t('cs2.nav.dashboard')}` : `🚀 ${t('cs2.nav.all50')}`}
-          </button>
           <button onClick={() => navigate('/analytics')} style={{ padding: '8px 14px', background: '#a855f7', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}>
             📊 {t('cs2.nav.analytics')}
           </button>
@@ -338,13 +330,6 @@ function AdminDashboard() {
           <button className="logout-btn" onClick={handleLogout}>{t('cs2.login.logout')}</button>
         </div>
       </header>
-
-      {adminView === 'cs2' ? (
-        <div style={{ padding: '16px 20px' }}>
-          <CivicSense2Hub embedded initialTab="field" />
-        </div>
-      ) : (
-      <>
 
       {error && <div className="error-message">{error}</div>}
       {success && <div style={{ margin: 20, padding: 12, background: '#d4edda', color: '#155724', borderRadius: 6 }}>{success}</div>}
@@ -377,97 +362,9 @@ function AdminDashboard() {
         </div>
       )}
 
-      {/* Charts Section */}
-      <div className="charts-section" style={{ margin: '30px 0', padding: '20px', background: '#f8f9fa', borderRadius: '8px' }}>
-        <h2>Analytics Dashboard</h2>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '20px' }}>
-          {/* Bar Chart - Issues by Status */}
-          <div style={{ background: 'white', padding: '20px', borderRadius: '8px', boxShadow: '0 2px 10px rgba(0,0,0,0.1)' }}>
-            <Bar
-              data={{
-                labels: ['Reported', 'In Progress', 'Resolved', 'Rejected'],
-                datasets: [{
-                  label: 'Issues by Status',
-                  data: [
-                    statistics?.reportedIssues || 0,
-                    statistics?.inProgressIssues || 0,
-                    statistics?.resolvedIssues || 0,
-                    statistics?.rejectedIssues || 0
-                  ],
-                  backgroundColor: ['#3498db', '#f1c40f', '#2ecc71', '#e74c3c'],
-                  borderColor: ['#2980b9', '#f39c12', '#27ae60', '#c0392b'],
-                  borderWidth: 1
-                }]
-              }}
-              options={{
-                responsive: true,
-                plugins: {
-                  legend: { position: 'top' },
-                  title: { display: true, text: 'Issue Status Distribution' }
-                }
-              }}
-            />
-          </div>
-
-          {/* Pie Chart - Issues by Priority */}
-          <div style={{ background: 'white', padding: '20px', borderRadius: '8px', boxShadow: '0 2px 10px rgba(0,0,0,0.1)' }}>
-            <Pie
-              data={{
-                labels: ['Low', 'Medium', 'High', 'Critical'],
-                datasets: [{
-                  data: [
-                    statistics?.lowPriority || 0,
-                    statistics?.mediumPriority || 0,
-                    statistics?.highPriority || 0,
-                    statistics?.criticalPriority || 0
-                  ],
-                  backgroundColor: ['#2ecc71', '#f1c40f', '#e67e22', '#e74c3c'],
-                  borderColor: ['#27ae60', '#f39c12', '#d35400', '#c0392b'],
-                  borderWidth: 1
-                }]
-              }}
-              options={{
-                responsive: true,
-                plugins: {
-                  legend: { position: 'right' },
-                  title: { display: true, text: 'Issues by Priority Level' }
-                }
-              }}
-            />
-          </div>
-
-          {/* Line Chart - Issues Over Time (Last 7 days) */}
-          <div style={{ background: 'white', padding: '20px', borderRadius: '8px', boxShadow: '0 2px 10px rgba(0,0,0,0.1)', gridColumn: 'span 2' }}>
-            <Line
-              data={{
-                labels: ['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7'],
-                datasets: [{
-                  label: 'New Issues',
-                  data: [12, 19, 3, 5, 2, 3, 9],
-                  borderColor: '#3498db',
-                  backgroundColor: 'rgba(52, 152, 219, 0.1)',
-                  tension: 0.1
-                }, {
-                  label: 'Resolved Issues',
-                  data: [2, 3, 20, 5, 1, 4, 7],
-                  borderColor: '#2ecc71',
-                  backgroundColor: 'rgba(46, 204, 113, 0.1)',
-                  tension: 0.1
-                }]
-              }}
-              options={{
-                responsive: true,
-                plugins: {
-                  legend: { position: 'top' },
-                  title: { display: true, text: 'Issue Trends (Last 7 Days)' }
-                },
-                scales: {
-                  y: { beginAtZero: true }
-                }
-              }}
-            />
-          </div>
-        </div>
+      {/* Power BI Executive Data Analytics Studio (Live Database Telemetry) */}
+      <div style={{ margin: '20px 0' }}>
+        <Analytics embedded issuesOverride={issues} />
       </div>
 
       <div className="issues-section">
@@ -747,8 +644,6 @@ function AdminDashboard() {
             </div>
           </div>
         </div>
-      )}
-      </>
       )}
     </div>
   );

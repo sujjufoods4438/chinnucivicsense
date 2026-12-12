@@ -1,8 +1,8 @@
 /**
- * CivicSense AI 2.0 — Complete 7-Language Multilingual Pack
+ * CivicSense AI — Complete 7-Language Multilingual Pack
  * Languages: English (en), Telugu (te), Hindi (hi), Tamil (ta), Kannada (kn), Marathi (mr), Spanish (es)
- * Covers: Navigation, all 50 CivicSense 2.0 Features, 6 Core Innovations, Categories,
- *         Power BI Analytics, Leaderboard, Public Tracker, Report Issue, & CivicBot 2.0
+ * Covers: Navigation, all 50 CivicSense AI Features, 6 Core Innovations, Categories,
+ *         Power BI Analytics, Leaderboard, Public Tracker, Report Issue, & CivicBot AI
  */
 
 export const SUPPORTED_LANGUAGES = [
@@ -23,10 +23,10 @@ export function getSpeechLocale(langCode = 'en') {
 export const CS2_RESOURCES = {
   en: {
     cs2: {
-      brand: 'CivicSense AI 2.0',
+      brand: 'CivicSense AI',
       portalSub: 'Smart Citizen Portal',
       heroBadge: 'Sujju Software Solutions • Smart Civic Platform • 7 Languages',
-      heroTitle: 'CivicSense AI 2.0 — Smart Urban Governance Suite',
+      heroTitle: 'CivicSense AI — Smart Urban Governance Suite',
       heroSub: 'Report • Analyze • Predict • Assign • Resolve • Prevent — Unified Citizen, Field Ops, AI, Cybersecurity & IoT Platform',
       tabs: {
         all50: '⚡ Smart Civic Services',
@@ -61,7 +61,7 @@ export const CS2_RESOURCES = {
         other: 'Civic Issue',
       },
       runner: {
-        title: 'CivicSense AI 2.0 — Smart Civic Services & System Health',
+        title: 'CivicSense AI — Smart Civic Services & System Health',
         subtitle: 'Verify live service readiness across Citizen Services, Field Operations, AI Vision, Cybersecurity, and Smart City IoT.',
         runAllBtn: '▶️ Run Full Platform Health Check',
         runningPrefix: '⏳ Checking Module',
@@ -121,9 +121,9 @@ export const CS2_RESOURCES = {
         offlineDraftBtn: '📶 Save Offline Draft',
       },
       login: {
-        heading: 'CivicSense AI 2.0 — Citizen Login',
-        adminHeading: 'CivicSense AI 2.0 — Admin Login',
-        signupHeading: 'CivicSense AI 2.0 — Create Account',
+        heading: 'CivicSense AI — Citizen Login',
+        adminHeading: 'CivicSense AI — Admin Login',
+        signupHeading: 'CivicSense AI — Create Account',
         nameLabel: 'Full Name',
         emailLabel: 'Email',
         passwordLabel: 'Password',
@@ -142,14 +142,14 @@ export const CS2_RESOURCES = {
         clickHere: 'Click here',
         logout: 'Logout',
         liveDetection: '🎥 Live Detection',
-        adminDashTitle: 'Admin Dashboard — CivicSense AI 2.0',
+        adminDashTitle: 'Admin Dashboard — CivicSense AI',
         guestTrackLink: '🔍 Guest Token Tracker (No Login Needed)',
         transparencyLink: '🏛️ Public Ward Transparency Scorecard',
-        hubLink: '🚀 Open CivicSense AI 2.0 Platform',
+        hubLink: '🚀 Open CivicSense AI Platform',
       },
       bot: {
-        greeting: "Hi! I'm CivicBot 2.0 🤖 — talk to me in any language, share a real camera or gallery photo, or use voice chat!",
-        placeholder: 'Ask CivicBot 2.0 anything...',
+        greeting: "Hi! I'm CivicBot AI 🤖 — talk to me in any language, share a real camera or gallery photo, or use voice chat!",
+        placeholder: 'Ask CivicBot AI anything...',
         send: 'Send',
       },
       features: {
@@ -169,10 +169,10 @@ export const CS2_RESOURCES = {
 
   te: {
     cs2: {
-      brand: 'సివిక్‌సెన్స్ AI 2.0',
+      brand: 'సివిక్‌సెన్స్ AI',
       portalSub: 'స్మార్ట్ పౌర పోర్టల్',
       heroBadge: 'సుజ్జు సాఫ్ట్‌వేర్ సొల్యూషన్స్ • స్మార్ట్ సివిక్ ప్లాట్‌ఫామ్ • 7 భాషలు',
-      heroTitle: 'సివిక్‌సెన్స్ AI 2.0 — స్మార్ట్ నగర పాలన వేదిక',
+      heroTitle: 'సివిక్‌సెన్స్ AI — స్మార్ట్ నగర పాలన వేదిక',
       heroSub: 'నివేదించండి • విశ్లేషించండి • అంచనా వేయండి • కేటాయించండి • పరిష్కరించండి • నివారించండి',
       tabs: {
         all50: '⚡ స్మార్ట్ పౌర సేవలు',
@@ -207,7 +207,7 @@ export const CS2_RESOURCES = {
         other: 'పౌర సమస్య',
       },
       runner: {
-        title: 'సివిక్‌సెన్స్ AI 2.0 — స్మార్ట్ పౌర సేవలు & సిస్టమ్ హెల్త్',
+        title: 'సివిక్‌సెన్స్ AI — స్మార్ట్ పౌర సేవలు & సిస్టమ్ హెల్త్',
         subtitle: 'పౌర సేవలు, ఫీల్డ్ టీమ్స్, AI విజన్, సైబర్ సెక్యూరిటీ మరియు స్మార్ట్ సిటీ IoT సేవలను లైవ్‌లో తనిఖీ చేయండి.',
         runAllBtn: '▶️ పూర్తి ప్లాట్‌ఫామ్ తనిఖీని రన్ చేయండి',
         runningPrefix: '⏳ తనిఖీ చేస్తోంది',
@@ -267,9 +267,9 @@ export const CS2_RESOURCES = {
         offlineDraftBtn: '📶 ఆఫ్‌లైన్ డ్రాఫ్ట్ సేవ్ చేయండి',
       },
       login: {
-        heading: 'సివిక్‌సెన్స్ AI 2.0 — పౌర లాగిన్',
-        adminHeading: 'సివిక్‌సెన్స్ AI 2.0 — అడ్మిన్ లాగిన్',
-        signupHeading: 'సివిక్‌సెన్స్ AI 2.0 — కొత్త ఖాతా',
+        heading: 'సివిక్‌సెన్స్ AI — పౌర లాగిన్',
+        adminHeading: 'సివిక్‌సెన్స్ AI — అడ్మిన్ లాగిన్',
+        signupHeading: 'సివిక్‌సెన్స్ AI — కొత్త ఖాతా',
         nameLabel: 'పూర్తి పేరు',
         emailLabel: 'ఈమెయిల్',
         passwordLabel: 'పాస్‌వర్డ్',
@@ -288,10 +288,10 @@ export const CS2_RESOURCES = {
         clickHere: 'ఇక్కడ క్లిక్ చేయండి',
         logout: 'లాగౌట్',
         liveDetection: '🎥 లైవ్ డిటెక్షన్',
-        adminDashTitle: 'అడ్మిన్ డాష్‌బోర్డ్ — సివిక్‌సెన్స్ AI 2.0',
+        adminDashTitle: 'అడ్మిన్ డాష్‌బోర్డ్ — సివిక్‌సెన్స్ AI',
         guestTrackLink: '🔍 గెస్ట్ టోకెన్ ట్రాకర్ (లాగిన్ అవసరం లేదు)',
         transparencyLink: '🏛️ ప్రజా వార్డ్ పారదర్శకత స్కోర్‌కార్డ్',
-        hubLink: '🚀 సివిక్‌సెన్స్ AI 2.0 స్మార్ట్ ప్లాట్‌ఫామ్',
+        hubLink: '🚀 సివిక్‌సెన్స్ AI స్మార్ట్ ప్లాట్‌ఫామ్',
       },
       bot: {
         greeting: 'నమస్కారం! నేను సివిక్‌బాట్ 2.0 🤖 — సమస్యల నివేదన, టోకెన్ ట్రాకింగ్, IoT లేదా వాయిస్ చాట్ కోసం తెలుగులో అడగండి!',
@@ -315,10 +315,10 @@ export const CS2_RESOURCES = {
 
   hi: {
     cs2: {
-      brand: 'सिविकसेंस AI 2.0',
+      brand: 'सिविकसेंस AI',
       portalSub: 'स्मार्ट नागरिक पोर्टल',
       heroBadge: 'सुज्जू सॉफ्टवेयर सॉल्यूशंस • स्मार्ट नागरिक मंच • 7 भाषाएँ',
-      heroTitle: 'सिविकसेंस AI 2.0 — स्मार्ट शहरी प्रशासन मंच',
+      heroTitle: 'सिविकसेंस AI — स्मार्ट शहरी प्रशासन मंच',
       heroSub: 'रिपोर्ट करें • विश्लेषण करें • पूर्वानुमान • कार्य सौंपें • समाधान करें • रोकथाम करें',
       tabs: {
         all50: '⚡ स्मार्ट नागरिक सेवाएँ',
@@ -353,7 +353,7 @@ export const CS2_RESOURCES = {
         other: 'नागरिक समस्या',
       },
       runner: {
-        title: 'सिविकसेंस AI 2.0 — स्मार्ट नागरिक सेवाएँ व सिस्टम स्थिति',
+        title: 'सिविकसेंस AI — स्मार्ट नागरिक सेवाएँ व सिस्टम स्थिति',
         subtitle: 'नागरिक सेवाओं, फील्ड टीम, AI विज़न, साइबर सुरक्षा और स्मार्ट सिटी IoT की लाइव स्थिति जांचें।',
         runAllBtn: '▶️ पूर्ण प्लेटफ़ॉर्म जांच चलाएँ',
         runningPrefix: '⏳ जांच हो रही है',
@@ -413,9 +413,9 @@ export const CS2_RESOURCES = {
         offlineDraftBtn: '📶 ऑफ़लाइन ड्राफ़्ट सहेजें',
       },
       login: {
-        heading: 'सिविकसेंस AI 2.0 — नागरिक लॉगिन',
-        adminHeading: 'सिविकसेंस AI 2.0 — एडमिन लॉगिन',
-        signupHeading: 'सिविकसेंस AI 2.0 — नया खाता बनाएँ',
+        heading: 'सिविकसेंस AI — नागरिक लॉगिन',
+        adminHeading: 'सिविकसेंस AI — एडमिन लॉगिन',
+        signupHeading: 'सिविकसेंस AI — नया खाता बनाएँ',
         nameLabel: 'पूरा नाम',
         emailLabel: 'ईमेल',
         passwordLabel: 'पासवर्ड',
@@ -434,10 +434,10 @@ export const CS2_RESOURCES = {
         clickHere: 'यहाँ क्लिक करें',
         logout: 'लॉगआउट',
         liveDetection: '🎥 लाइव डिटेक्शन',
-        adminDashTitle: 'एडमिन डैशबोर्ड — सिविकसेंस AI 2.0',
+        adminDashTitle: 'एडमिन डैशबोर्ड — सिविकसेंस AI',
         guestTrackLink: '🔍 गेस्ट टोकन ट्रैकर (बिना लॉगिन)',
         transparencyLink: '🏛️ सार्वजनिक वार्ड पारदर्शिता स्कोरकार्ड',
-        hubLink: '🚀 सिविकसेंस AI 2.0 स्मार्ट प्लेटफ़ॉर्म',
+        hubLink: '🚀 सिविकसेंस AI स्मार्ट प्लेटफ़ॉर्म',
       },
       bot: {
         greeting: 'नमस्ते! मैं सिविकबॉट 2.0 हूँ 🤖 — शिकायत दर्ज करने, टोकन ट्रैक करने, IoT अलर्ट या वॉयस चैट के लिए हिंदी में पूछें!',
@@ -461,10 +461,10 @@ export const CS2_RESOURCES = {
 
   ta: {
     cs2: {
-      brand: 'சிவிக்சென்ஸ் AI 2.0',
+      brand: 'சிவிக்சென்ஸ் AI',
       portalSub: 'ஸ்மார்ட் குடிமக்கள் தளம்',
       heroBadge: 'சுஜ்ஜு சாப்ட்வேர் சொல்யூஷன்ஸ் • ஸ்மார்ட் நகர சேவை தளம் • 7 மொழிகள்',
-      heroTitle: 'சிவிக்சென்ஸ் AI 2.0 — ஸ்மார்ட் நகர நிர்வாக தளம்',
+      heroTitle: 'சிவிக்சென்ஸ் AI — ஸ்மார்ட் நகர நிர்வாக தளம்',
       heroSub: 'புகார் • பகுப்பாய்வு • முன்னறிவிப்பு • ஒதுக்கீடு • தீர்வு • தடுப்பு',
       tabs: {
         all50: '⚡ ஸ்மார்ட் நகர சேவைகள்',
@@ -499,7 +499,7 @@ export const CS2_RESOURCES = {
         other: 'நகரப் பிரச்சினை',
       },
       runner: {
-        title: 'சிவிக்சென்ஸ் AI 2.0 — ஸ்மார்ட் நகர சேவைகள் & நிலை',
+        title: 'சிவிக்சென்ஸ் AI — ஸ்மார்ட் நகர சேவைகள் & நிலை',
         subtitle: 'குடிமக்கள் சேவைகள், கள அணிகள், AI, பாதுகாப்பு மற்றும் IoT சேவைகளை நேரடியாக சரிபார்க்கவும்.',
         runAllBtn: '▶️ முழு தளம் சோதனை இயக்கு',
         runningPrefix: '⏳ சரிபார்க்கிறது',
@@ -559,9 +559,9 @@ export const CS2_RESOURCES = {
         offlineDraftBtn: '📶 ஆஃப்லைன் சேமி',
       },
       login: {
-        heading: 'சிவிக்சென்ஸ் AI 2.0 — உள்நுழைவு',
-        adminHeading: 'சிவிக்சென்ஸ் AI 2.0 — நிர்வாக உள்நுழைவு',
-        signupHeading: 'சிவிக்சென்ஸ் AI 2.0 — கணக்கு உருவாக்கு',
+        heading: 'சிவிக்சென்ஸ் AI — உள்நுழைவு',
+        adminHeading: 'சிவிக்சென்ஸ் AI — நிர்வாக உள்நுழைவு',
+        signupHeading: 'சிவிக்சென்ஸ் AI — கணக்கு உருவாக்கு',
         nameLabel: 'பெயர்',
         emailLabel: 'மின்னஞ்சல்',
         passwordLabel: 'கடவுச்சொல்',
@@ -580,10 +580,10 @@ export const CS2_RESOURCES = {
         clickHere: 'இங்கே கிளிக் செய்',
         logout: 'வெளியேறு',
         liveDetection: '🎥 நேரடி கண்டறிதல்',
-        adminDashTitle: 'நிர்வாக டாஷ்போர்டு — சிவிக்சென்ஸ் AI 2.0',
+        adminDashTitle: 'நிர்வாக டாஷ்போர்டு — சிவிக்சென்ஸ் AI',
         guestTrackLink: '🔍 விருந்தினர் டோக்கன் டிராக்கர்',
         transparencyLink: '🏛️ பொது வார்டு வெளிப்படைத்தன்மை',
-        hubLink: '🚀 சிவிக்சென்ஸ் 2.0 ஸ்மார்ட் தளம்',
+        hubLink: '🚀 சிவிக்சென்ஸ் AI ஸ்மார்ட் தளம்',
       },
       bot: {
         greeting: 'வணக்கம்! நான் சிவிக்பாட் 2.0 🤖 — புகார்கள், டோக்கன்கள், IoT சென்சார்கள் அல்லது குரல் உரையாடல் பற்றி தமிழில் கேளுங்கள்!',
@@ -607,10 +607,10 @@ export const CS2_RESOURCES = {
 
   kn: {
     cs2: {
-      brand: 'ಸಿವಿಕ್‌ಸೆನ್ಸ್ AI 2.0',
+      brand: 'ಸಿವಿಕ್‌ಸೆನ್ಸ್ AI',
       portalSub: 'ಸ್ಮಾರ್ಟ್ ನಾಗರಿಕ ಪೋರ್ಟಲ್',
       heroBadge: 'ಸುಜ್ಜು ಸಾಫ್ಟ್‌ವೇರ್ • ಸ್ಮಾರ್ಟ್ ನಾಗರಿಕ ವೇದಿಕೆ • 7 ಭಾಷೆಗಳು',
-      heroTitle: 'ಸಿವಿಕ್‌ಸೆನ್ಸ್ AI 2.0 — ಸ್ಮಾರ್ಟ್ ನಗರ ಆಡಳಿತ ವೇದಿಕೆ',
+      heroTitle: 'ಸಿವಿಕ್‌ಸೆನ್ಸ್ AI — ಸ್ಮಾರ್ಟ್ ನಗರ ಆಡಳಿತ ವೇದಿಕೆ',
       heroSub: 'ವರದಿ • ವಿಶ್ಲೇಷಣೆ • ಮುನ್ಸೂಚನೆ • ನಿಯೋಜನೆ • ಪರಿಹಾರ • ತಡೆಗಟ್ಟುವಿಕೆ',
       tabs: {
         all50: '⚡ ಸ್ಮಾರ್ಟ್ ನಾಗರಿಕ ಸೇವೆಗಳು',
@@ -645,7 +645,7 @@ export const CS2_RESOURCES = {
         other: 'ನಾಗರಿಕ ಸಮಸ್ಯೆ',
       },
       runner: {
-        title: 'ಸಿವಿಕ್‌ಸೆನ್ಸ್ AI 2.0 — ಸ್ಮಾರ್ಟ್ ನಾಗರಿಕ ಸೇವೆಗಳು',
+        title: 'ಸಿವಿಕ್‌ಸೆನ್ಸ್ AI — ಸ್ಮಾರ್ಟ್ ನಾಗರಿಕ ಸೇವೆಗಳು',
         subtitle: 'ನಾಗರಿಕ ಸೇವೆಗಳು, ಕ್ಷೇತ್ರ ತಂಡಗಳು, AI, ಭದ್ರತೆ ಮತ್ತು IoT ಸೇವೆಗಳನ್ನು ಲೈವ್ ಆಗಿ ಪರಿಶೀಲಿಸಿ.',
         runAllBtn: '▶️ ಸಂಪೂರ್ಣ ವೇದಿಕೆ ಪರಿಶೀಲಿಸಿ',
         runningPrefix: '⏳ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ',
@@ -705,9 +705,9 @@ export const CS2_RESOURCES = {
         offlineDraftBtn: '📶 ಆಫ್‌ಲೈನ್ ಉಳಿಸಿ',
       },
       login: {
-        heading: 'ಸಿವಿಕ್‌ಸೆನ್ಸ್ AI 2.0 — ನಾಗರಿಕ ಲಾಗಿನ್',
-        adminHeading: 'ಸಿವಿಕ್‌ಸೆನ್ಸ್ AI 2.0 — ಅಡ್ಮಿನ್ ಲಾಗಿನ್',
-        signupHeading: 'ಸಿವಿಕ್‌ಸೆನ್ಸ್ AI 2.0 — ಖಾತೆ ರಚಿಸಿ',
+        heading: 'ಸಿವಿಕ್‌ಸೆನ್ಸ್ AI — ನಾಗರಿಕ ಲಾಗಿನ್',
+        adminHeading: 'ಸಿವಿಕ್‌ಸೆನ್ಸ್ AI — ಅಡ್ಮಿನ್ ಲಾಗಿನ್',
+        signupHeading: 'ಸಿವಿಕ್‌ಸೆನ್ಸ್ AI — ಖಾತೆ ರಚಿಸಿ',
         nameLabel: 'ಹೆಸರು',
         emailLabel: 'ಇಮೇಲ್',
         passwordLabel: 'ಪಾಸ್‌ವರ್ಡ್',
@@ -726,10 +726,10 @@ export const CS2_RESOURCES = {
         clickHere: 'ಇಲ್ಲಿ ಕ್ಲಿಕ್ ಮಾಡಿ',
         logout: 'ಲಾಗ್‌ಔಟ್',
         liveDetection: '🎥 ಲೈವ್ ಡಿಟೆಕ್ಷನ್',
-        adminDashTitle: 'ಅಡ್ಮಿನ್ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ — ಸಿವಿಕ್‌ಸೆನ್ಸ್ AI 2.0',
+        adminDashTitle: 'ಅಡ್ಮಿನ್ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ — ಸಿವಿಕ್‌ಸೆನ್ಸ್ AI',
         guestTrackLink: '🔍 ಗೆಸ್ಟ್ ಟೋಕನ್ ಟ್ರ್ಯಾಕರ್',
         transparencyLink: '🏛️ ಸಾರ್ವಜನಿಕ ವಾರ್ಡ್ ಪಾರದರ್ಶಕತೆ',
-        hubLink: '🚀 ಸಿವಿಕ್‌ಸೆನ್ಸ್ 2.0 ಸ್ಮಾರ್ಟ್ ವೇದಿಕೆ',
+        hubLink: '🚀 ಸಿವಿಕ್‌ಸೆನ್ಸ್ AI ಸ್ಮಾರ್ಟ್ ವೇದಿಕೆ',
       },
       bot: {
         greeting: 'ನಮಸ್ಕಾರ! ನಾನು ಸಿವಿಕ್‌ಬಾಟ್ 2.0 🤖 — ಸಮಸ್ಯೆಗಳು, ಟೋಕನ್‌ಗಳು, IoT ಅಥವಾ ಧ್ವನಿ ಸಂವಾದದ ಬಗ್ಗೆ ಕನ್ನಡದಲ್ಲಿ ಕೇಳಿ!',
@@ -753,10 +753,10 @@ export const CS2_RESOURCES = {
 
   mr: {
     cs2: {
-      brand: 'सिव्हिकसेन्स AI 2.0',
+      brand: 'सिव्हिकसेन्स AI',
       portalSub: 'स्मार्ट नागरिक पोर्टल',
       heroBadge: 'सुज्जू सॉफ्टवेअर • स्मार्ट नागरी मंच • 7 भाषा',
-      heroTitle: 'सिव्हिकसेन्स AI 2.0 — स्मार्ट शहरी प्रशासन मंच',
+      heroTitle: 'सिव्हिकसेन्स AI — स्मार्ट शहरी प्रशासन मंच',
       heroSub: 'तक्रार • विश्लेषण • अंदाज • नेमणूक • निवारण • प्रतिबंध',
       tabs: {
         all50: '⚡ स्मार्ट नागरी सेवा',
@@ -791,7 +791,7 @@ export const CS2_RESOURCES = {
         other: 'नागरी समस्या',
       },
       runner: {
-        title: 'सिव्हिकसेन्स AI 2.0 — स्मार्ट नागरी सेवा व स्थिती',
+        title: 'सिव्हिकसेन्स AI — स्मार्ट नागरी सेवा व स्थिती',
         subtitle: 'नागरी सेवा, फील्ड टीम, AI, सुरक्षा व IoT सेवा थेट तपासा.',
         runAllBtn: '▶️ संपूर्ण सेवा तपासणी चालवा',
         runningPrefix: '⏳ तपासत आहे',
@@ -851,9 +851,9 @@ export const CS2_RESOURCES = {
         offlineDraftBtn: '📶 ऑफलाइन जतन करा',
       },
       login: {
-        heading: 'सिव्हिकसेन्स AI 2.0 — नागरिक लॉगिन',
-        adminHeading: 'सिव्हिकसेन्स AI 2.0 — अॅडमिन लॉगिन',
-        signupHeading: 'सिव्हिकसेन्स AI 2.0 — नवीन खाते',
+        heading: 'सिव्हिकसेन्स AI — नागरिक लॉगिन',
+        adminHeading: 'सिव्हिकसेन्स AI — अॅडमिन लॉगिन',
+        signupHeading: 'सिव्हिकसेन्स AI — नवीन खाते',
         nameLabel: 'नाव',
         emailLabel: 'ईमेल',
         passwordLabel: 'पासवर्ड',
@@ -872,10 +872,10 @@ export const CS2_RESOURCES = {
         clickHere: 'येथे क्लिक करा',
         logout: 'लॉगआउट',
         liveDetection: '🎥 थेट तपासणी',
-        adminDashTitle: 'अॅडमिन डॅशबोर्ड — सिव्हिकसेन्स AI 2.0',
+        adminDashTitle: 'अॅडमिन डॅशबोर्ड — सिव्हिकसेन्स AI',
         guestTrackLink: '🔍 गेस्ट टोकन ट्रॅकर',
         transparencyLink: '🏛️ सार्वजनिक प्रभाग पारदर्शकता',
-        hubLink: '🚀 सिव्हिकसेन्स 2.0 स्मार्ट मंच',
+        hubLink: '🚀 सिव्हिकसेन्स AI स्मार्ट मंच',
       },
       bot: {
         greeting: 'नमस्कार! मी सिव्हिकबॉट 2.0 आहे 🤖 — तक्रारी, टोकन, IoT किंवा व्हॉइस चॅटबद्दल मराठीत विचारा!',
@@ -899,10 +899,10 @@ export const CS2_RESOURCES = {
 
   es: {
     cs2: {
-      brand: 'CivicSense AI 2.0',
+      brand: 'CivicSense AI',
       portalSub: 'Portal Ciudadano Inteligente',
       heroBadge: 'Sujju Software Solutions • Plataforma Cívica Inteligente • 7 Idiomas',
-      heroTitle: 'CivicSense AI 2.0 — Plataforma de Gobernanza Urbana Inteligente',
+      heroTitle: 'CivicSense AI — Plataforma de Gobernanza Urbana Inteligente',
       heroSub: 'Reportar • Analizar • Predecir • Asignar • Resolver • Prevenir',
       tabs: {
         all50: '⚡ Servicios Cívicos Inteligentes',
@@ -937,7 +937,7 @@ export const CS2_RESOURCES = {
         other: 'Incidencia Cívica',
       },
       runner: {
-        title: 'CivicSense AI 2.0 — Centro de Servicios Cívicos',
+        title: 'CivicSense AI — Centro de Servicios Cívicos',
         subtitle: 'Verifica en vivo los servicios ciudadanos, equipos de campo, IA, ciberseguridad e IoT.',
         runAllBtn: '▶️ Verificar Plataforma Completa',
         runningPrefix: '⏳ Verificando',
@@ -997,9 +997,9 @@ export const CS2_RESOURCES = {
         offlineDraftBtn: '📶 Guardar Borrador Offline',
       },
       login: {
-        heading: 'CivicSense AI 2.0 — Acceso Ciudadano',
-        adminHeading: 'CivicSense AI 2.0 — Acceso Administrador',
-        signupHeading: 'CivicSense AI 2.0 — Crear Cuenta',
+        heading: 'CivicSense AI — Acceso Ciudadano',
+        adminHeading: 'CivicSense AI — Acceso Administrador',
+        signupHeading: 'CivicSense AI — Crear Cuenta',
         nameLabel: 'Nombre Completo',
         emailLabel: 'Correo Electrónico',
         passwordLabel: 'Contraseña',
@@ -1018,14 +1018,14 @@ export const CS2_RESOURCES = {
         clickHere: 'Haz clic aquí',
         logout: 'Cerrar Sesión',
         liveDetection: '🎥 Detección en Vivo',
-        adminDashTitle: 'Panel Admin — CivicSense AI 2.0',
+        adminDashTitle: 'Panel Admin — CivicSense AI',
         guestTrackLink: '🔍 Rastreador de Tokens (Invitado)',
         transparencyLink: '🏛️ Transparencia Municipal Pública',
-        hubLink: '🚀 Plataforma Inteligente CivicSense 2.0',
+        hubLink: '🚀 Plataforma Inteligente CivicSense AI',
       },
       bot: {
-        greeting: '¡Hola! Soy CivicBot 2.0 🤖 — pregúntame sobre reportes, tokens, sensores IoT, Power BI o chat de voz.',
-        placeholder: 'Pregunta a CivicBot 2.0...',
+        greeting: '¡Hola! Soy CivicBot AI 🤖 — pregúntame sobre reportes, tokens, sensores IoT, Power BI o chat de voz.',
+        placeholder: 'Pregunta a CivicBot AI...',
         send: 'Enviar',
       },
       features: {

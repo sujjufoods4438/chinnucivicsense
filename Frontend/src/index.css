@@ -17,7 +17,7 @@ code {
   box-sizing: border-box;
 }
 
-/* CivicSense 2.0 Accessibility Modes (Features 41-42) */
+/* CivicSense AI Accessibility Modes (Features 41-42) */
 html.a11y-large-text {
   font-size: 120%;
 }

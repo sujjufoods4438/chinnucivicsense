@@ -1,5 +1,5 @@
 /**
- * CivicSense AI 2.0 — WhatsApp Connect & Messaging Engine
+ * CivicSense AI — WhatsApp Connect & Messaging Engine
  * Supports:
  *  - Direct Click-to-WhatsApp (wa.me) on Mobile & WhatsApp Web (works instantly, zero paid keys required)
  *  - Scannable WhatsApp QR code for instant citizen reporting
@@ -97,7 +97,7 @@ export function getWhatsAppIntegrationLinks(customPhone = '', customMessage = ''
   const phone = sanitizePhone(customPhone || cfg.citizenPhone || cfg.helplinePhone);
   const message =
     customMessage ||
-    'Hi CivicSense AI 2.0! I want to connect my WhatsApp to report & track civic issues.';
+    'Hi CivicSense AI! I want to connect my WhatsApp to report & track civic issues.';
   const baseApi = String(API_URL || 'https://civicsense-backend-1.onrender.com/api').replace(/\/$/, '');
   const appRedirectDashboard = getAppRedirectFromWhatsAppUrl('/citizen-dashboard', { tab: 'whatsapp' });
   const appRedirectReport = getAppRedirectFromWhatsAppUrl('/report-issue');
@@ -124,7 +124,7 @@ export function getWhatsAppIntegrationLinks(customPhone = '', customMessage = ''
 export function getWhatsAppQRUrl(helplinePhone = '') {
   const cfg = getWhatsAppConfig();
   const target = sanitizePhone(helplinePhone || cfg.helplinePhone);
-  const prefill = 'Hi CivicSense AI 2.0! I want to report a civic issue in my area.';
+  const prefill = 'Hi CivicSense AI! I want to report a civic issue in my area.';
   return buildWhatsAppUrl(target, prefill);
 }
 
@@ -142,7 +142,7 @@ export function buildIssueWhatsAppMessage(issue) {
       : '';
 
   return [
-    '🏛️ *CivicSense AI 2.0 — Verified Civic Token*',
+    '🏛️ *CivicSense AI — Verified Civic Token*',
     `🎫 *Token ID:* ${issue?.tokenId || 'CS-2026-NEW'}`,
     `🏷️ *Category:* ${cat.icon} ${cat.label} (${cat.department})`,
     `📌 *Issue:* ${issue?.title || cat.label}`,
@@ -189,7 +189,7 @@ export function sendIssueViaWhatsApp(issue, customPhone = '') {
 
 export function sendIoTAlertViaWhatsApp(sensor, alertText, customPhone = '') {
   const message = [
-    '📡 *CivicSense AI 2.0 — Smart City IoT Alert*',
+    '📡 *CivicSense AI — Smart City IoT Alert*',
     `🆔 *Sensor:* ${sensor?.id || 'IOT-NODE'} (${sensor?.location || 'City Zone'})`,
     `⚠️ *Alert:* ${alertText}`,
     `🕒 *Time:* ${new Date().toLocaleString('en-IN')}`,

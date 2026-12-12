@@ -1,5 +1,5 @@
 /**
- * CivicSense AI 2.0 — Stateful WhatsApp AI Option Agent Engine (Backend)
+ * CivicSense AI — Stateful WhatsApp AI Option Agent Engine (Backend)
  * Handles interactive clickable buttons, option lists, numbered replies (1-6, 0),
  * multi-step civic issue reporting, token tracking, IoT alerts, emergency help,
  * multilingual switching, and free-text AI replies for Meta WhatsApp Cloud API.
@@ -52,12 +52,12 @@ function generateTokenId(categoryKey = 'civic') {
 
 function buildMainMenuResponse(lang = 'en', extraPrefix = '') {
   const greetByLang = {
-    en: '🏛️ *Welcome to CivicSense AI 2.0 WhatsApp Agent!*',
-    te: '🏛️ *CivicSense AI 2.0 వాట్సాప్ ఏజెంట్‌కు స్వాగతం!*',
-    hi: '🏛️ *CivicSense AI 2.0 व्हाट्सएप एजेंट में आपका स्वागत है!*',
-    ta: '🏛️ *CivicSense AI 2.0 வாட்ஸ்அப் ஏஜென்டிற்கு வரவேற்கிறோம்!*',
-    kn: '🏛️ *CivicSense AI 2.0 ವಾಟ್ಸಾಪ್ ಏಜೆಂಟ್‌ಗೆ ಸ್ವಾಗತ!*',
-    mr: '🏛️ *CivicSense AI 2.0 व्हॉट्सॲप एजंटमध्ये आपले स्वागत आहे!*',
+    en: '🏛️ *Welcome to CivicSense AI WhatsApp Agent!*',
+    te: '🏛️ *CivicSense AI వాట్సాప్ ఏజెంట్‌కు స్వాగతం!*',
+    hi: '🏛️ *CivicSense AI व्हाट्सएप एजेंट में आपका स्वागत है!*',
+    ta: '🏛️ *CivicSense AI வாட்ஸ்அப் ஏஜென்டிற்கு வரவேற்கிறோம்!*',
+    kn: '🏛️ *CivicSense AI ವಾಟ್ಸಾಪ್ ಏಜೆಂಟ್‌ಗೆ ಸ್ವಾಗತ!*',
+    mr: '🏛️ *CivicSense AI व्हॉट्सॲप एजंटमध्ये आपले स्वागत आहे!*',
   };
 
   const heading = greetByLang[lang] || greetByLang.en;
@@ -111,7 +111,7 @@ function processWhatsAppAgentMessage({ phone = 'guest', text = '', optionId = ''
     session.draft = {};
     return {
       text: [
-        '🙏 *Welcome to CivicSense AI 2.0 WhatsApp Services!*',
+        '🙏 *Welcome to CivicSense AI WhatsApp Services!*',
         '',
         '1️⃣ *Step 1: Please select your preferred language first:*',
       ].join('\n'),
@@ -135,7 +135,7 @@ function processWhatsAppAgentMessage({ phone = 'guest', text = '', optionId = ''
       session.step = 'MAIN_MENU';
       return buildMainMenuResponse(
         found.code,
-        `✅ Language set to *${found.label}*!\nℹ️ *About CivicSense AI 2.0:* Upload verified real civic photos, auto-capture live GPS location, submit straight to the Municipal Database, and track live SLA tokens.`
+        `✅ Language set to *${found.label}*!\nℹ️ *About CivicSense AI:* Upload verified real civic photos, auto-capture live GPS location, submit straight to the Municipal Database, and track live SLA tokens.`
       );
     }
   }
@@ -214,7 +214,7 @@ function processWhatsAppAgentMessage({ phone = 'guest', text = '', optionId = ''
     session.step = 'MAIN_MENU';
     return {
       text: [
-        '🚨 *CivicSense 2.0 Emergency & Rapid Response*',
+        '🚨 *CivicSense AI Emergency & Rapid Response*',
         '',
         '• Municipal Control Room: *1913*',
         '• Flood & Disaster Rescue: *1077*',
@@ -489,7 +489,7 @@ function buildMetaCloudApiPayload(toDigits, agentReply) {
       type: 'interactive',
       interactive: {
         type: 'list',
-        header: { type: 'text', text: 'CivicSense AI 2.0' },
+        header: { type: 'text', text: 'CivicSense AI' },
         body: { text: agentReply.text.slice(0, 1020) },
         footer: { text: 'Tap below to choose an option' },
         action: {
@@ -518,7 +518,7 @@ function buildMetaCloudApiPayload(toDigits, agentReply) {
       interactive: {
         type: 'button',
         body: { text: agentReply.text.slice(0, 1020) },
-        footer: { text: 'CivicSense AI 2.0 Agent' },
+        footer: { text: 'CivicSense AI Agent' },
         action: {
           buttons: opts.slice(0, 3).map((o) => ({
             type: 'reply',

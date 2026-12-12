@@ -128,7 +128,7 @@ function ReportIssue() {
   const [submittedReceipt, setSubmittedReceipt] = useState(null);
   const [copiedToken, setCopiedToken] = useState(false);
   const [userEditedText, setUserEditedText] = useState(false);
-  // CivicSense 2.0 Vision & Integrity State
+  // CivicSense AI Vision & Integrity State
   const [blurInfo, setBlurInfo] = useState(null);
   const [multiIssues, setMultiIssues] = useState([]);
   const [civicMetric, setCivicMetric] = useState(null);
@@ -621,7 +621,7 @@ function ReportIssue() {
           confidence: contentResult.civicScore,
         });
 
-        // CivicSense 2.0 Vision & Integrity Diagnostics (Features 21-25 & 37)
+        // CivicSense AI Vision & Integrity Diagnostics (Features 21-25 & 37)
         const blur = detectBlurryPhoto(imageElement);
         const secondary = detectMultipleIssues(contentResult.allScores, detectedType);
         const metrics = estimateCivicMetrics(detectedType, imageElement);
@@ -651,6 +651,8 @@ function ReportIssue() {
           confidence: detection.confidence,
           reason: detection.reason,
           scores: detection.scores,
+          exifInfo: detection.exifInfo,
+          timestampLabel: detection.timestampLabel,
           googleCheck: detection.googleCheck,
         });
 
@@ -949,11 +951,15 @@ function ReportIssue() {
     setSuccess('');
     setLoading(true);
 
-    // Require a verified real photo (either live camera capture or verified real gallery photo)
+    // Require a verified real civic photo + live GPS location
     if (!photoSource || !formData.image) {
-      setError('📷 Please capture a live camera photo or upload a real photo from your gallery (AI-generated images are blocked).');
+      setError('📷 Please capture a live mobile camera photo or upload a real civic photo (screenshots & AI images blocked).');
       setLoading(false);
       return;
+    }
+
+    if (formData.latitude === null || formData.longitude === null) {
+      await handleGetLocation();
     }
 
     if (aiResult && (aiResult.type === 'ai_generated' || aiResult.type === 'google_image')) {
@@ -1329,13 +1335,6 @@ function ReportIssue() {
               >
                 📊 Power BI Analytics
               </button>
-              <button
-                type="button"
-                onClick={() => navigate('/civicsense-2')}
-                style={{ padding: '10px 16px', borderRadius: '8px', border: '1px solid #38bdf8', background: 'transparent', color: '#38bdf8', fontWeight: 700, cursor: 'pointer' }}
-              >
-                🚀 CivicSense 2.0 Hub
-              </button>
             </div>
             {submittedReceipt.evidenceHash && (
               <div style={{ marginTop: 12, fontSize: 11, fontFamily: 'monospace', color: '#94a3b8', wordBreak: 'break-all' }}>
@@ -1396,10 +1395,10 @@ function ReportIssue() {
 
           <div className="form-group ai-detection-box" style={{ background: '#f0fdf4', padding: '15px', borderRadius: '10px', borderLeft: '4px solid #10b981', border: '1px solid #bbf7d0' }}>
             <h3 style={{ margin: '0 0 8px 0', color: '#065f46', fontSize: '16px' }}>
-              📷 Real Photos Only — Live Camera or Gallery (AI-Generated Photos Blocked)
+              📱 Real-Time Mobile Civic Capture — Edge, Frequency, Noise, Timestamp & GPS Verified
             </h3>
             <p style={{ margin: 0, color: '#334155', fontSize: '13px', lineHeight: 1.5 }}>
-              Capture a <strong>live real-time photo</strong> with your camera or choose a <strong>real photo from your gallery</strong>. Our anti-AI authenticity scanner automatically blocks AI-generated and stock internet images, detects the exact civic category (e.g. <strong>Garbage</strong>, <strong>Pothole</strong>, <strong>Water Leak</strong>, <strong>Streetlight</strong>), fills title & description, raises a <strong>Token ID</strong>, and syncs to the <strong>Community Feed & Leaderboard</strong>.
+              Capture a <strong>live mobile camera photo</strong> or upload a <strong>real phone gallery photo</strong>. Our real-time engine verifies <strong>Edge Gradients</strong>, <strong>Spatial Frequency</strong>, <strong>Camera Sensor Noise</strong>, <strong>Capture Timestamp</strong>, and <strong>Live GPS Location</strong> while automatically rejecting screenshots, AI-generated, and non-civic images.
             </p>
           </div>
 
@@ -1640,8 +1639,30 @@ function ReportIssue() {
                           }} />
                         </div>
 
-                        {/* CivicSense 2.0 Vision Insights (Blur, Metrics, Multi-Issue, Reused Check, SHA-256) */}
+                        {/* Real-Time Camera Forensics & Vision Insights (Edge, Frequency, Noise, Timestamp, GPS) */}
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                          {aiResult?.scores && (
+                            <>
+                              <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6, background: '#ecfdf5', color: '#065f46', border: '1px solid #86efac' }}>
+                                📱 {aiResult.exifInfo?.cameraMake || (photoSource === 'live_camera' ? 'Mobile/Live Sensor' : 'Real Camera')}
+                              </span>
+                              <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6, background: '#eff6ff', color: '#1d4ed8' }}>
+                                📐 Edge: {aiResult.scores.edgeScore}%
+                              </span>
+                              <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6, background: '#f0fdf4', color: '#15803d' }}>
+                                📡 Freq: {aiResult.scores.frequencyScore}%
+                              </span>
+                              <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6, background: '#faf5ff', color: '#6b21a8' }}>
+                                🔊 Noise: {aiResult.scores.noiseScore}%
+                              </span>
+                              <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6, background: '#fff7ed', color: '#c2410c' }}>
+                                🕒 {aiResult.timestampLabel || new Date(capturedAt || Date.now()).toLocaleTimeString('en-IN')} ({aiResult.scores.timestampScore}%)
+                              </span>
+                              <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6, background: formData.latitude ? '#ecfeff' : '#fef2f2', color: formData.latitude ? '#0e7490' : '#991b1b' }}>
+                                📍 GPS: {formData.latitude ? `${Number(formData.latitude).toFixed(4)}, ${Number(formData.longitude).toFixed(4)}` : 'Acquiring...'}
+                              </span>
+                            </>
+                          )}
                           {blurInfo && (
                             <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6, background: blurInfo.isBlurry ? '#fef3c7' : '#dcfce7', color: blurInfo.isBlurry ? '#92400e' : '#166534' }}>
                               {blurInfo.isBlurry ? '⚠️ Blurry Photo — Consider Retake' : `🔍 Clarity: ${blurInfo.sharpnessScore}%`}
@@ -1983,7 +2004,7 @@ function ReportIssue() {
                   priority: isEmergency ? emergencyPriority : 'medium',
                   imagePreview: imageDataUrl,
                 });
-                setSuccess('📶 Saved to Offline Queue! Sync anytime from CivicSense 2.0 Hub.');
+                setSuccess('📶 Saved to Offline Queue! Sync anytime from CivicSense AI Hub.');
               }}
               style={{
                 flex: 1,

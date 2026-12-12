@@ -412,7 +412,7 @@ function Feature50Runner({ onSwitchTab, onToast }) {
       desc: 'Speak complaint updates via Web Speech TTS',
       run: async (interactive) => {
         const supported = 'speechSynthesis' in window;
-        if (interactive && supported) speakAloud('CivicSense AI 2.0 Read Aloud status is active.');
+        if (interactive && supported) speakAloud('CivicSense AI Read Aloud status is active.');
         return supported ? 'Web Speech Synthesis API ready (click Run to hear status)' : 'Speech API fallback active';
       },
     },
@@ -514,7 +514,7 @@ function Feature50Runner({ onSwitchTab, onToast }) {
     setRunningId(null);
     setRunningAll(false);
     const passed = Object.values(nextResults).filter((r) => r.status === 'passed').length;
-    if (onToast) onToast(`🎉 Live Self-Test Complete: ${passed} / 50 CivicSense 2.0 Features Running & Verified!`);
+    if (onToast) onToast(`🎉 Live Self-Test Complete: ${passed} / 50 CivicSense AI Features Running & Verified!`);
   };
 
   const passedCount = Object.values(results).filter((r) => r.status === 'passed').length;

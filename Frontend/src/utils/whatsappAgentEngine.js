@@ -1,9 +1,9 @@
 /**
- * CivicSense AI 2.0 — AP Governance ("Mana Mitra") Style WhatsApp AI Service Engine
+ * CivicSense AI — AP Governance ("Mana Mitra") Style WhatsApp AI Service Engine
  * Guided 3-Step Flow:
  *   0) Login with WhatsApp Mobile Number
  *   1) Select Language FIRST (English, Telugu, Hindi, Tamil, Kannada, Marathi)
- *   2) Learn about CivicSense AI 2.0 Civic Services & Pick a Service
+ *   2) Learn about CivicSense AI Civic Services & Pick a Service
  *   3) Upload Civic Issue Image -> Redirects to /report-issue -> Auto-GPS -> Auto-DB Submit!
  */
 
@@ -35,9 +35,9 @@ export const WA_AGENT_LANGUAGES = [
 
 const COPY = {
   en: {
-    aboutHeading: '🏛️ CivicSense AI 2.0 — Smart Civic Governance Services',
+    aboutHeading: '🏛️ CivicSense AI — Smart Civic Governance Services',
     aboutBody:
-      'CivicSense AI 2.0 lets citizens report municipal problems with verified real photos, automatic live GPS location tagging, AI issue classification, real-time SLA Token tracking, IoT city monitoring, and Leaderboard rewards.',
+      'CivicSense AI lets citizens report municipal problems with verified real photos, automatic live GPS location tagging, AI issue classification, real-time SLA Token tracking, IoT city monitoring, and Leaderboard rewards.',
     choosePrompt: 'Select a civic service below:',
     btnReport: '📸 Report Issue (Upload Photo)',
     btnTrack: '🎫 Track Token Status',
@@ -50,9 +50,9 @@ const COPY = {
     openReportBtn: '🚀 Open Report Issue Page',
   },
   te: {
-    aboutHeading: '🏛️ సివిక్‌సెన్స్ AI 2.0 — స్మార్ట్ పౌర సేవలు',
+    aboutHeading: '🏛️ సివిక్‌సెన్స్ AI — స్మార్ట్ పౌర సేవలు',
     aboutBody:
-      'సివిక్‌సెన్స్ AI 2.0 ద్వారా మీరు అసలు కెమెరా/గ్యాలరీ ఫోటోలతో చెత్త, రోడ్డు గుంతలు, నీటి లీకేజీ, వీధి దీపాలు మరియు డ్రైనేజీ సమస్యలను తక్షణ GPS స్థానంతో మునిసిపల్ డేటాబేస్‌కు పంపవచ్చు, టోకెన్ స్టేటస్ ట్రాక్ చేయవచ్చు & పాయింట్లు గెలుచుకోవచ్చు.',
+      'సివిక్‌సెన్స్ AI ద్వారా మీరు అసలు కెమెరా/గ్యాలరీ ఫోటోలతో చెత్త, రోడ్డు గుంతలు, నీటి లీకేజీ, వీధి దీపాలు మరియు డ్రైనేజీ సమస్యలను తక్షణ GPS స్థానంతో మునిసిపల్ డేటాబేస్‌కు పంపవచ్చు, టోకెన్ స్టేటస్ ట్రాక్ చేయవచ్చు & పాయింట్లు గెలుచుకోవచ్చు.',
     choosePrompt: 'దయచేసి పౌర సేవను ఎంచుకోండి:',
     btnReport: '📸 సమస్యను నివేదించండి (ఫోటో అప్‌లోడ్)',
     btnTrack: '🎫 టోకెన్ స్టేటస్ ట్రాక్ చేయండి',
@@ -65,9 +65,9 @@ const COPY = {
     openReportBtn: '🚀 రిపోర్ట్ పేజీ ఓపెన్ చేయండి',
   },
   hi: {
-    aboutHeading: '🏛️ सिविकसेंस AI 2.0 — स्मार्ट नागरिक सेवाएँ',
+    aboutHeading: '🏛️ सिविकसेंस AI — स्मार्ट नागरिक सेवाएँ',
     aboutBody:
-      'सिविकसेंस AI 2.0 एक स्मार्ट शहरी नागरिक सेवा मंच है जहाँ आप असली फ़ोटो अपलोड करके लाइव GPS लोकेशन के साथ कचरा, गड्ढे, पानी रिसाव, स्ट्रीटलाइट और नाली की शिकायत सीधे डेटाबेस में दर्ज कर सकते हैं और टोकन ट्रैक कर सकते हैं।',
+      'सिविकसेंस AI एक स्मार्ट शहरी नागरिक सेवा मंच है जहाँ आप असली फ़ोटो अपलोड करके लाइव GPS लोकेशन के साथ कचरा, गड्ढे, पानी रिसाव, स्ट्रीटलाइट और नाली की शिकायत सीधे डेटाबेस में दर्ज कर सकते हैं और टोकन ट्रैक कर सकते हैं।',
     choosePrompt: 'कृपया नीचे से एक नागरिक सेवा चुनें:',
     btnReport: '📸 समस्या रिपोर्ट करें (फ़ोटो अपलोड)',
     btnTrack: '🎫 टोकन स्थिति ट्रैक करें',
@@ -80,9 +80,9 @@ const COPY = {
     openReportBtn: '🚀 रिपोर्ट पेज खोलें',
   },
   ta: {
-    aboutHeading: '🏛️ சிவிக்சென்ஸ் AI 2.0 — ஸ்மார்ட் நகர சேவைகள்',
+    aboutHeading: '🏛️ சிவிக்சென்ஸ் AI — ஸ்மார்ட் நகர சேவைகள்',
     aboutBody:
-      'சிவிக்சென்ஸ் AI 2.0 மூலம் உண்மையான புகைப்படம், தானியங்கி GPS இருப்பிடம் மற்றும் AI வகைப்பாட்டுடன் நகரப் பிரச்சினைகளை நேரடியாக தரவுத்தளத்தில் பதிவு செய்து டோக்கன் நிலையை கண்காணிக்கலாம்.',
+      'சிவிக்சென்ஸ் AI மூலம் உண்மையான புகைப்படம், தானியங்கி GPS இருப்பிடம் மற்றும் AI வகைப்பாட்டுடன் நகரப் பிரச்சினைகளை நேரடியாக தரவுத்தளத்தில் பதிவு செய்து டோக்கன் நிலையை கண்காணிக்கலாம்.',
     choosePrompt: 'ஒரு நகர சேவையைத் தேர்ந்தெடுக்கவும்:',
     btnReport: '📸 புகார் அளிக்கவும் (படம் பதிவேற்றவும்)',
     btnTrack: '🎫 டோக்கன் நிலையை அறியவும்',
@@ -95,9 +95,9 @@ const COPY = {
     openReportBtn: '🚀 புகார் பக்கம் திறக்கவும்',
   },
   kn: {
-    aboutHeading: '🏛️ ಸಿವಿಕ್‌ಸೆನ್ಸ್ AI 2.0 — ಸ್ಮಾರ್ಟ್ ನಾಗರಿಕ ಸೇವೆಗಳು',
+    aboutHeading: '🏛️ ಸಿವಿಕ್‌ಸೆನ್ಸ್ AI — ಸ್ಮಾರ್ಟ್ ನಾಗರಿಕ ಸೇವೆಗಳು',
     aboutBody:
-      'ಸಿವಿಕ್‌ಸೆನ್ಸ್ AI 2.0 ನಲ್ಲಿ ನೀವು ನಿಜವಾದ ಫೋಟೋ ಮತ್ತು ಸ್ವಯಂಚಾಲಿತ GPS ಸ್ಥಳದೊಂದಿಗೆ ನಾಗರಿಕ ಸಮಸ್ಯೆಗಳನ್ನು ನೇರವಾಗಿ ಡೇಟಾಬೇಸ್‌ಗೆ ಸಲ್ಲಿಸಬಹುದು ಮತ್ತು ಟೋಕನ್ ಟ್ರ್ಯಾಕ್ ಮಾಡಬಹುದು.',
+      'ಸಿವಿಕ್‌ಸೆನ್ಸ್ AI ನಲ್ಲಿ ನೀವು ನಿಜವಾದ ಫೋಟೋ ಮತ್ತು ಸ್ವಯಂಚಾಲಿತ GPS ಸ್ಥಳದೊಂದಿಗೆ ನಾಗರಿಕ ಸಮಸ್ಯೆಗಳನ್ನು ನೇರವಾಗಿ ಡೇಟಾಬೇಸ್‌ಗೆ ಸಲ್ಲಿಸಬಹುದು ಮತ್ತು ಟೋಕನ್ ಟ್ರ್ಯಾಕ್ ಮಾಡಬಹುದು.',
     choosePrompt: 'ದಯವಿಟ್ಟು ಸೇವೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ:',
     btnReport: '📸 ಸಮಸ್ಯೆ ವರದಿ (ಫೋಟೋ ಅಪ್‌ಲೋಡ್)',
     btnTrack: '🎫 ಟೋಕನ್ ಸ್ಥಿತಿ ನೋಡಿ',
@@ -110,9 +110,9 @@ const COPY = {
     openReportBtn: '🚀 ವರದಿ ಪುಟ ತೆರೆಯಿರಿ',
   },
   mr: {
-    aboutHeading: '🏛️ सिव्हिकसेन्स AI 2.0 — स्मार्ट नागरी सेवा',
+    aboutHeading: '🏛️ सिव्हिकसेन्स AI — स्मार्ट नागरी सेवा',
     aboutBody:
-      'सिव्हिकसेन्स AI 2.0 द्वारे तुम्ही खऱ्या फोटोसह स्वयंचलित GPS लोकेशन घेऊन नागरी तक्रारी थेट डेटाबेसमध्ये नोंदवू शकता आणि टोकन ट्रॅक करू शकता.',
+      'सिव्हिकसेन्स AI द्वारे तुम्ही खऱ्या फोटोसह स्वयंचलित GPS लोकेशन घेऊन नागरी तक्रारी थेट डेटाबेसमध्ये नोंदवू शकता आणि टोकन ट्रॅक करू शकता.',
     choosePrompt: 'कृपया नागरी सेवा निवडा:',
     btnReport: '📸 तक्रार नोंदवा (फोटो अपलोड)',
     btnTrack: '🎫 टोकन स्थिती पहा',
@@ -137,7 +137,7 @@ export function createInitialAgentState(lang = 'en') {
 export function buildLanguagePrompt(phone = '') {
   return {
     text: [
-      `🙏 Welcome to CivicSense AI 2.0 WhatsApp Services${phone ? ` (+${phone})` : ''}!`,
+      `🙏 Welcome to CivicSense AI WhatsApp Services${phone ? ` (+${phone})` : ''}!`,
       '',
       '1️⃣ Step 1: Please select your preferred language first:',
     ].join('\n'),

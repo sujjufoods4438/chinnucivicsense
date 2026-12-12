@@ -272,7 +272,7 @@ function CivicSense2Hub({ embedded = false, initialTab = 'all50' }) {
   const handleWhatsAppReport = (issue) => {
     const cat = getCategoryMeta(issue.issueType);
     const msg = encodeURIComponent(
-      `CivicSense AI 2.0 Report\nToken: ${issue.tokenId}\nIssue: ${cat.label}\nTitle: ${issue.title}\nLocation: ${issue.location?.streetName}, ${issue.location?.area}\nTrack: ${window.location.origin}/track?token=${issue.tokenId}`
+      `CivicSense AI Report\nToken: ${issue.tokenId}\nIssue: ${cat.label}\nTitle: ${issue.title}\nLocation: ${issue.location?.streetName}, ${issue.location?.area}\nTrack: ${window.location.origin}/track?token=${issue.tokenId}`
     );
     window.open(`https://wa.me/?text=${msg}`, '_blank');
   };
@@ -454,11 +454,11 @@ function CivicSense2Hub({ embedded = false, initialTab = 'all50' }) {
   };
 
   const handleWipeLocalData = () => {
-    if (!window.confirm('Delete your local CivicSense 2.0 saved preferences & offline drafts?')) return;
+    if (!window.confirm('Delete your local CivicSense AI saved preferences & offline drafts?')) return;
     Object.keys(localStorage)
       .filter((k) => k.startsWith('cs20_'))
       .forEach((k) => localStorage.removeItem(k));
-    showToast('🗑️ Personal CivicSense 2.0 local data deleted.');
+    showToast('🗑️ Personal CivicSense AI local data deleted.');
   };
 
   const activeFieldIssue = issues.find((i) => i._id === selectedFieldIssueId) || issues[0];
@@ -496,7 +496,7 @@ function CivicSense2Hub({ embedded = false, initialTab = 'all50' }) {
         )}
 
         {/* Module Tabs */}
-        <nav className="cs2-tabs" role="tablist" aria-label="CivicSense 2.0 Modules">
+        <nav className="cs2-tabs" role="tablist" aria-label="CivicSense AI Modules">
           {[
             { id: 'all50', label: t('cs2.tabs.all50') },
             { id: 'innovations', label: t('cs2.tabs.innovations') },
@@ -1271,7 +1271,7 @@ function CivicSense2Hub({ embedded = false, initialTab = 'all50' }) {
                   </button>
                   <button
                     className="cs2-btn cs2-btn-primary"
-                    onClick={() => speakAloud('CivicSense 2.0 Smart City Portal is active. 2 smart bins require waste clearance and 1 stormwater drain is under flood warning.')}
+                    onClick={() => speakAloud('CivicSense AI Smart City Portal is active. 2 smart bins require waste clearance and 1 stormwater drain is under flood warning.')}
                   >
                     🔊 43. Read-Aloud City Status
                   </button>
